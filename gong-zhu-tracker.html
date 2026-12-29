@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gong Zhu Qian Yang tracker</title>
+<meta name="claude:search" content="A score tracker for the Chinese card game Gong Zhu (拱猪, Chase the Pig). Before each game you mark which cards were sold (卖) and by whom. Then either, after its last round, you tap the scoring cards each player won: hearts (红桃), the pig (猪, Q♠), the sheep (羊, J♦) and the transformer (变压器, 10♣); or you enter the game round by round, tapping each of the 52 cards as it's played while the tracker works out whose turn it is and who wins each round. You can switch between the two at any point in a game. It keeps match totals toward −1000, with a score sheet tab of every game and a line graph of running totals. Opened as a file from a folder, it saves every game to a CSV beside itself. Red card-table look with white playing cards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans:wght@400;500;700;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#141112);--ink:light-dark(#1e1718,#f3eded);--mute:light-dark(#6e6264,#a99d9f);
+--line:light-dark(#ece5e5,#2e2627);--line2:light-dark(#d4caca,#4a3f41);--soft:light-dark(#f6f1f1,#221c1d);
+--felt:light-dark(#a3161c,#55100f);--felt2:light-dark(#8c1117,#420b0c);
+--heart:#cc1621;--heartt:light-dark(#c0121c,#ff7d7d);--gold:#f4c34e;--goldink:#3b2700;
+--c0:light-dark(#257de0,#338ced);--c1:light-dark(#f47230,#e76624);--c2:light-dark(#00b894,#00a888);--c3:light-dark(#f2a600,#d28e05);
+--k0:#fff;--k1:#0b0b0b;--k2:#0b0b0b;--k3:#0b0b0b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+html{scroll-padding-top:16px}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main :focus-visible,dialog :focus-visible{outline-color:var(--heartt)}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:16px}
+
+/* the red table */
+.band{background:var(--felt);color:#fff;padding-bottom:30px}
+claude-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;max-width:1240px;margin:0 auto;padding:10px 16px 6px;--claude-color:#fff;--claude-background:rgba(255,255,255,.14);--claude-radius:10px;--claude-font-family:"Noto Sans","Noto Sans SC",system-ui,sans-serif}
+.brand{display:flex;align-items:baseline;gap:10px;margin:0;font-size:16px;font-weight:700;line-height:1.1}
+.logo{font:400 34px/1 "Ma Shan Zheng","Noto Sans SC",serif}
+#game{flex:1 1 220px;max-width:460px;min-height:44px;padding:6px 32px 6px 12px;border:1.5px solid rgba(255,255,255,.35);border-radius:10px;appearance:none;color:#fff;font-size:15px;background:var(--felt2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center}
+#game:disabled{opacity:1}
+#status{font-size:13px;opacity:.85;white-space:nowrap}
+#status.warn{color:var(--gold);opacity:1;font-weight:700}
+@media(max-width:620px){.brand .t{display:none}}
+.note{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:8px 0;padding:10px 14px;border-radius:10px;background:rgba(0,0,0,.24);font-size:15px}
+.note.gold{background:var(--gold);color:var(--goldink)}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 24px;border-block:1px solid rgba(255,255,255,.2)}
+.pl{padding:12px 14px 14px;border-inline-start:1px solid rgba(255,255,255,.16)}
+.pl:first-child{border-inline-start:0;padding-inline-start:0}
+.pl .nm{display:flex;align-items:center;gap:8px;padding-inline-start:2px;font-weight:700;font-size:15px}
+.pl .nm span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tot{display:block;font-size:clamp(26px,5.4vw,46px);font-weight:900;line-height:1.08;font-variant-numeric:tabular-nums}
+.pl.lead .tot{color:var(--gold)}
+.dl{font-size:13px;opacity:.82}
+.meter{display:block;height:4px;margin-top:8px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}
+.meter i{display:block;height:100%;background:#fff}
+.dot{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff}
+@media(max-width:520px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.pl{padding-inline:0 10px}.pl:nth-child(odd){border-inline-start:0}.pl:nth-child(even){padding-inline-start:12px}.pl:nth-child(n+3){border-top:1px solid rgba(255,255,255,.16)}}
+
+.ehead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:12px}
+.ehead h2{margin:0;font-size:clamp(28px,4.4vw,40px);line-height:1.05;font-weight:900}
+.ehead p{margin:0;font-size:15px;opacity:.9}
+.brush{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.seat{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 12px;border:2px solid rgba(255,255,255,.35);border-radius:999px;background:transparent;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.seat .s{font-weight:400;font-size:13px;opacity:.85;font-variant-numeric:tabular-nums}
+.seat[aria-pressed=true]{background:#fff;border-color:#fff;color:#1e1718;box-shadow:0 0 0 3px var(--gold)}
+.seat[aria-pressed=true] .s{color:#1e1718}
+.cards{display:grid;gap:8px}
+.cards.sp{grid-template-columns:repeat(3,minmax(0,1fr));max-width:440px;margin-bottom:12px}
+.cards.ht{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
+@media(min-width:1000px){.cards.ht{grid-template-columns:repeat(13,minmax(0,1fr))}}
+.card{position:relative;display:flex;flex-direction:column;min-height:100px;padding:6px 6px 0;border:2px solid #fff;border-radius:9px;background:#fff;color:#1e1718;text-align:start;cursor:pointer;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.16);touch-action:manipulation;transition:transform .12s ease}
+.card.red{color:var(--heart)}
+.card .ix{display:flex;flex-direction:column;align-items:center;align-self:flex-start;font-weight:900;font-size:17px;line-height:1}
+.card .ix i{font-style:normal;font-size:14px;margin-top:1px}
+.card .pip{flex:1;display:grid;place-items:center;font-size:26px;line-height:1}
+.card .zh{flex:1;display:grid;place-items:center;font:400 32px/1 "Ma Shan Zheng","Noto Sans SC",serif;white-space:nowrap}
+.card .zh.long{font-size:clamp(18px,5vw,26px)}
+.card .val{align-self:center;margin-bottom:4px;font-size:12px;font-weight:700;color:#74686a;white-space:nowrap}
+.card .who{display:block;height:24px;margin:0 -6px;padding:4px 4px 0;font-size:12px;font-weight:700;line-height:16px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:#eee6e6}
+.card.on{border-color:var(--c)}
+.card.on .who{background:var(--c);color:var(--k,#fff)}
+.card .x{position:absolute;top:5px;right:5px;display:none;width:20px;height:20px;border-radius:50%;background:var(--gold);color:var(--goldink);font-size:12px;font-weight:900;line-height:20px;text-align:center}
+.card.ex .x{display:block}
+.cards.sp .card{min-height:112px}
+@media(hover:hover){.card:hover{transform:translateY(-2px)}}
+.expose{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.2)}
+.expose .lbl{margin-inline-end:4px;font-weight:700}
+.expose .lbl small{font-weight:400;font-size:14px;opacity:.85}
+.expose button{min-height:44px;padding:6px 14px;border:1.5px solid rgba(255,255,255,.45);border-radius:999px;background:transparent;color:#fff;font-size:15px;cursor:pointer}
+.expose button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--goldink);font-weight:700}
+.expose .xb:not(:empty)::before{content:" · "}
+.expose button[aria-expanded=true]{box-shadow:0 0 0 3px #fff}
+.xpick{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.24)}
+.xpick .q{margin-inline-end:4px;font-weight:700}
+.xseats{display:contents}
+.expose .xpick .btn{border-color:transparent;color:#fff}
+
+/* how this game is entered */
+.ehead .mseg{margin-inline-start:auto}
+@media(max-width:560px){.ehead .mseg{margin-inline-start:0}}
+.psub .btn{min-height:36px;padding:2px 6px;font-size:15px}
+.ehead p{flex-basis:100%}
+.mseg{display:inline-flex;gap:2px;padding:3px;border:1.5px solid rgba(255,255,255,.4);border-radius:999px}
+.mseg button{min-height:40px;padding:4px 16px;border:0;border-radius:999px;background:transparent;color:#fff;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.mseg button[aria-pressed=true]{background:#fff;color:#1e1718}
+.pnote{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:rgba(0,0,0,.24);font-size:14px}
+.pnote.gold{background:var(--gold);color:var(--goldink)}
+.pnote .btn{min-height:36px;margin:4px 0 0 8px;padding:4px 12px;font-size:14px}
+.pnote.gold .btn{border-color:var(--goldink)}
+
+/* round by round */
+.pmode{max-width:880px}
+.phead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:48px;margin-bottom:10px}
+.phead h3{margin:0;font-size:22px;line-height:1.1;font-weight:900}
+.psub{font-size:15px;opacity:.92}
+.phead .grow{flex:1}
+kbd{display:inline-block;min-width:1.6em;padding:1px 5px;border:1px solid rgba(255,255,255,.45);border-radius:5px;font:700 13px/1.4 ui-monospace,Consolas,monospace;text-align:center}
+#ptyped{background:#fff;color:#1e1718;font-size:15px}
+.tbl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.slot{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:9px 4px 10px;border:2px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(0,0,0,.14);color:#fff;font:inherit;text-align:center}
+button.slot{cursor:pointer;touch-action:manipulation}
+@media(hover:hover){button.slot:hover{border-color:rgba(255,255,255,.7)}}
+.slot.cur{border-color:#fff;background:rgba(255,255,255,.14)}
+.slot.win{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.slot .sn{display:flex;align-items:center;gap:6px;max-width:100%;padding-inline:4px;font-size:14px;font-weight:700}
+.slot .sn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot .dot{width:10px;height:10px}
+.mc{display:flex;flex-direction:column;align-items:center;justify-content:center;width:48px;height:64px;border-radius:7px;background:#fff;color:#1e1718;font-size:19px;font-weight:900;line-height:1;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.mc.red{color:var(--heart)}
+.mc i{margin-top:3px;font-style:normal;font-size:17px}
+.mc small{margin-top:2px;font:400 14px/1 "Ma Shan Zheng","Noto Sans SC",serif}
+.mc.empty{border:2px dashed rgba(255,255,255,.35);background:transparent;box-shadow:none}
+.slot.cur .mc.empty{border-color:#fff;animation:beat 1.4s ease-in-out infinite}
+@keyframes beat{50%{background:rgba(255,255,255,.18)}}
+.slot.win .mc{box-shadow:0 0 0 3px var(--gold)}
+.slot .tag{min-height:18px;font-size:12px;font-weight:700;line-height:18px;letter-spacing:.02em}
+.slot.win .tag{color:var(--gold)}
+.slot .gs{max-width:100%;font-size:13px;line-height:1.3;font-variant-numeric:tabular-nums}
+.slot .gs b{display:block;font-size:15px}
+.slot .gs span{display:block;opacity:.85;overflow-wrap:anywhere}
+.deck{display:grid;gap:5px;margin-bottom:8px}
+.drow{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;padding:3px;border-radius:9px}
+.drow.led{background:rgba(244,195,78,.3);box-shadow:inset 0 0 0 2px var(--gold)}
+.dk{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;height:52px;padding:0;border:0;border-radius:6px;background:#fff;color:#1e1718;font-size:16px;font-weight:900;line-height:1;cursor:pointer;touch-action:manipulation;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.dk.red{color:var(--heart)}
+.dk i{margin-top:3px;font-style:normal;font-size:13px}
+.dk small{margin-top:3px;font:400 13px/1 "Ma Shan Zheng","Noto Sans SC",serif}
+.dk.pl{background:rgba(255,255,255,.1);color:rgba(255,255,255,.55);box-shadow:inset 0 -4px 0 var(--c)}
+.dk.pend{box-shadow:0 0 0 3px var(--gold)}
+@media(hover:hover){.dk:not(.pl):hover{transform:translateY(-2px)}}
+@media(min-width:700px){.dk{height:60px;font-size:19px}.dk i{font-size:15px}.mc{width:56px;height:74px;font-size:22px}}
+.keys{margin:6px 0 0;font-size:13px;opacity:.85;line-height:2}
+@media not all and (hover:hover) and (pointer:fine){.keys{display:none}}
+.rlogbox{margin-top:12px}
+.rlogbox summary{display:flex;align-items:center;min-height:44px;font-weight:700;cursor:pointer}
+.rlogset{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:2px 0 10px;font-size:14px}
+.rlogset label{display:inline-flex;align-items:center;gap:8px}
+.rlogset select{min-height:40px;padding:4px 8px;border:1.5px solid rgba(255,255,255,.45);border-radius:8px;background:var(--felt2);color:#fff;font-size:14px}
+.rlog{width:auto;font-size:14px}
+.rlog th,.rlog td{padding:2px 3px;border-bottom:1px solid rgba(255,255,255,.14);text-align:center;white-space:nowrap}
+.rlog thead th{padding-bottom:6px;font-size:13px;font-weight:700}
+.rlog thead th .dot{width:10px;height:10px;margin-inline-end:5px}
+.rlog tbody th{padding-inline-end:10px;font-weight:400;opacity:.85}
+.lc{position:relative;min-width:60px;min-height:36px;padding:2px 10px 2px 15px;border:0;border-radius:6px;background:transparent;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.lc.w{background:#fff;color:#1e1718}
+.lc.w.red{color:var(--heart)}
+.lc .ld{position:absolute;left:2px;top:50%;transform:translateY(-50%);font-size:10px;opacity:.8}
+.lc[aria-pressed=true]{box-shadow:0 0 0 3px var(--gold)}
+.lc.slip{outline:2px dashed var(--gold);outline-offset:-2px}
+.lc.hit{animation:hit 1.2s ease-out}
+@keyframes hit{0%,40%{box-shadow:0 0 0 4px var(--gold)}}
+.lc small{font:400 12px/1 "Ma Shan Zheng","Noto Sans SC",serif;margin-inline-start:2px}
+#hist .rb{display:block;margin-top:3px;color:var(--mute);font-size:11px;font-weight:500;white-space:nowrap}
+.efoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.2)}
+.efoot .grow{flex:1}
+@media(max-width:560px){.efoot .grow{display:none}#save{flex:1 1 100%}}
+.left{font-size:15px;font-weight:500}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border:1.5px solid currentColor;border-radius:10px;background:transparent;color:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--goldink)}
+.btn.ink{background:var(--goldink);border-color:var(--goldink);color:#fff}
+.btn.quiet{border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+.btn.danger{color:var(--heartt)}
+.btn.fill{background:var(--heart);border-color:var(--heart);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* lower sections */
+main{padding-top:34px;padding-bottom:72px}
+main section+section{margin-top:46px}
+.sec{margin:0;font-size:clamp(26px,3.6vw,34px);line-height:1.05;font-weight:900}
+.sec3{margin:30px 0 2px;font-size:19px}
+.sub{margin:4px 0 14px;color:var(--mute);font-size:15px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:start}
+#hist th,#hist td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+#hist thead th{font-size:14px;white-space:nowrap;border-bottom:2px solid var(--ink)}
+#hist thead th .dot{margin-inline-end:6px;box-shadow:none}
+#hist tbody th{width:52px;padding-inline:0 8px}
+#hist tr.ed{background:var(--soft)}
+#hist td b{font-size:17px;font-weight:900}
+#hist .run{font-size:13px;color:var(--mute);white-space:nowrap}
+@media(max-width:560px){#hist th,#hist td{padding:8px 4px}#hist tbody th{width:48px;padding-inline:0 4px}}
+#hist .empty{padding:18px 0;color:var(--mute)}
+.tk{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.ch{display:inline-flex;align-items:center;height:22px;padding:0 6px;border-radius:5px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;line-height:1}
+.ch.sheep,.ch.all{background:var(--heart);color:#fff}
+.ch.x,.hs .x{box-shadow:0 0 0 2px var(--gold)}
+.hs{color:var(--heartt);font-size:13px;font-weight:700;line-height:22px;word-spacing:.18em}
+.hs .x{padding:0 2px;border-radius:3px}
+.hn{min-width:44px;min-height:44px;border:1.5px solid var(--line2);border-radius:8px;background:var(--bg);font-size:16px;font-weight:900;cursor:pointer}
+.hn:hover{border-color:var(--ink)}
+.hn.plain{border-color:transparent;cursor:default}
+.shead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1.5px solid var(--line2);border-radius:999px}
+.seg button{min-height:40px;padding:4px 14px;border:0;border-radius:999px;background:transparent;font-size:14px;font-weight:700;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:24px 40px;margin:6px 0 4px}
+.bc h3{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:17px}
+.bc h3 .zh{font:400 26px/1 "Ma Shan Zheng","Noto Sans SC",serif}
+.bc h3 small{color:var(--mute);font-weight:500;font-size:14px}
+.br{display:grid;grid-template-columns:minmax(0,6.5em) minmax(0,1fr) 2.2em;align-items:center;gap:10px;padding:3px 0;font-size:15px}
+.br .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bt{height:14px;border-radius:3px;background:var(--soft);overflow:hidden}
+.bt i{display:block;height:100%;background:var(--ink)}
+.bc.red .bt i{background:var(--heart)}
+.br b{text-align:end;font-variant-numeric:tabular-nums}
+#heat th,#heat td{min-width:30px;padding:7px 4px;border-bottom:1px solid var(--line);text-align:center;font-size:14px}
+#heat thead th{color:var(--heartt)}
+#heat tbody th,#heat thead th:first-child{padding-inline-end:10px;text-align:start;color:var(--ink);white-space:nowrap}
+#ptab th,#ptab td,#selltab th,#selltab td{padding:8px 14px 8px 0;border-bottom:1px solid var(--line);font-size:15px;white-space:nowrap}
+#ptab thead th,#selltab thead th{color:var(--mute);font-size:13px}
+#selltab thead th{min-width:6em;max-width:10em;white-space:normal;vertical-align:bottom}
+.glist{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.gi{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) minmax(0,1.3fr);align-items:baseline;gap:2px 18px;width:100%;min-height:52px;padding:12px 6px;border:0;border-bottom:1px solid var(--line);background:none;text-align:start;font-size:15px;cursor:pointer}
+.gi:hover{background:var(--soft)}
+.gi .gd{font-weight:700}
+.gi .gr{color:var(--mute)}
+.gi[aria-current=true] .gd::after{content:" · open";color:var(--heartt)}
+@media(max-width:640px){.gi{grid-template-columns:minmax(0,1fr)}}
+#rulesbox{border-top:2px solid var(--ink)}
+#rulesbox summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:14px 0;list-style:none;cursor:pointer}
+#rulesbox summary::-webkit-details-marker{display:none}
+#rulesbox summary .sec::after{content:"";display:inline-block;width:.42em;height:.42em;margin-inline-start:.45em;border:solid currentColor;border-width:0 3px 3px 0;transform:translateY(-.22em) rotate(45deg)}
+#rulesbox[open] summary .sec::after{transform:translateY(.02em) rotate(-135deg)}
+#rsum{margin:0}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 44px;padding:6px 0 18px}
+fieldset{margin:0;padding:0;border:0}
+legend{margin-bottom:10px;padding:0;font-size:18px;font-weight:900}
+input[type=text],input[type=number],textarea{width:100%;min-height:44px;padding:8px 10px;border:1.5px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px}
+input:disabled{opacity:.6}
+.pn,.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pn label,.names label{display:grid;gap:3px;font-size:14px;font-weight:700}
+.pn label span{display:flex;align-items:center;gap:6px}
+.pn .dot,.sheet .dot,.legend .dot{box-shadow:none}
+
+/* view tabs */
+.tabs{display:inline-flex;gap:4px;margin:4px 0 6px;padding:4px;border-radius:12px;background:rgba(0,0,0,.24)}
+.tabs a{display:inline-flex;align-items:center;min-height:44px;padding:6px 16px;border-radius:9px;color:#fff;font-size:15px;font-weight:700;text-decoration:none}
+.tabs a[aria-current=page]{background:#fff;color:#1e1718}
+.tabs a:not([aria-current=page]):hover{background:rgba(255,255,255,.12)}
+
+/* score sheet: line graph */
+.chart{margin:8px 0 26px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 6px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{display:inline-block;width:18px;height:2px;border-radius:1px;background:var(--c)}
+.plot{position:relative;border-radius:6px}
+.plot:focus-visible{outline:3px solid var(--heartt);outline-offset:4px}
+.plot svg{display:block;width:100%;overflow:visible;touch-action:pan-y}
+.plot .grid{stroke:var(--line);stroke-width:1}
+.plot .zero{stroke:var(--line2);stroke-width:1}
+.plot .ref{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 4}
+.plot .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.plot .dotm{stroke:var(--bg);stroke-width:2}
+.plot .cross{stroke:var(--mute);stroke-width:1}
+.plot text{fill:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.plot text.lab{fill:var(--ink);font-size:13px;font-weight:700}
+.tip{position:absolute;top:8px;left:0;z-index:2;min-width:170px;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px;pointer-events:none}
+.tip .h{display:block;margin-bottom:4px;color:var(--mute);font-weight:700}
+.tip .r{display:grid;grid-template-columns:14px auto minmax(0,1fr);align-items:center;gap:8px;padding:1px 0}
+.tip .r i{height:2px;border-radius:1px;background:var(--c)}
+.tip .r b{font-size:14px;font-variant-numeric:tabular-nums}
+.tip .r span{color:var(--mute);white-space:nowrap}
+.empty-chart{margin:0;padding:36px 12px;border:1px dashed var(--line2);border-radius:10px;color:var(--mute);text-align:center}
+.chart figcaption{margin-top:8px}
+
+/* score sheet: spreadsheet grid */
+.sheet{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+.sheet th,.sheet td{padding:6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:end;white-space:nowrap}
+.sheet thead th{background:var(--soft);font-size:13px;text-align:center}
+.sheet thead tr:first-child th{border-top:1px solid var(--line)}
+.sheet .fc{position:sticky;left:0;z-index:1;border-left:1px solid var(--line);background:var(--bg);text-align:start}
+.sheet thead .fc{background:var(--soft)}
+.sheet .grp{border-left:2px solid var(--line2)}
+.sheet thead .hh{color:var(--heartt)}
+.sheet td.rt{font-weight:700}
+.sheet td.cc{padding:4px 3px;text-align:center}
+.sheet td.cc span{display:inline-block;min-width:24px;padding:2px 4px;border-radius:5px;background:var(--c);color:var(--k);font-size:12px;font-weight:700}
+.sheet td.cc span.x{box-shadow:0 0 0 2px var(--gold)}
+.sheet td.sold{text-align:start}
+.sheet tr.over>*{background:light-dark(#fdf3d7,#3a2d0e)}
+.sheet tr.cur>*{background:var(--soft)}
+.sheet .pig{display:inline-block;margin-inline-start:4px;padding:0 4px;border-radius:4px;background:var(--ink);color:var(--bg);font-size:12px}
+.sheet .hn{min-width:40px;min-height:40px}
+.sheet .empty{padding:18px 10px;color:var(--mute);text-align:start}
+.mlink{min-height:40px;padding:4px 0;border:0;background:none;color:var(--ink);font-weight:700;text-align:start;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pres{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.hv{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.hv label{display:grid;gap:3px;color:var(--heartt);font-size:14px;font-weight:900}
+.num{display:grid;grid-template-columns:minmax(0,1fr) 112px;align-items:center;gap:12px;margin-bottom:8px;font-size:15px}
+.chk{display:flex;align-items:flex-start;gap:10px;padding:6px 0;font-size:15px;cursor:pointer}
+.chk input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--heart)}
+.racts{display:flex;flex-wrap:wrap;gap:10px;padding:4px 0 8px}
+.err{margin:8px 0 0;color:var(--heartt);font-size:14px;font-weight:700}
+.err:empty{display:none}
+dialog{width:min(520px,calc(100vw - 24px));padding:22px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(30,6,8,.6)}
+dialog h2{margin:0 0 6px;font-size:26px;line-height:1.1}
+.names{margin:14px 0 4px}
+.acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:16px}
+textarea{min-height:200px;font:13px/1.4 ui-monospace,Consolas,monospace}
+#toast{position:fixed;left:50%;bottom:16px;z-index:20;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);padding:10px 12px 10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.3);transform:translate(-50%,170%);visibility:hidden;transition:transform .18s ease,visibility 0s .18s;pointer-events:none}
+#toast.on{transform:translate(-50%,0);visibility:visible;transition:transform .18s ease;pointer-events:auto}
+#toast button{min-height:36px;padding:4px 12px;border:1.5px solid currentColor;border-radius:8px;background:transparent;color:var(--gold);font-weight:700;cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="band">
+<claude-header>
+  <h1 class="brand"><span class="logo">拱猪</span><span class="t">Gong Zhu Qian Yang</span></h1>
+  <select id="game" aria-label="Match"></select>
+  <button type="button" class="btn" id="new" hidden>New match</button>
+  <span id="status" role="status"></span>
+</claude-header>
+<div class="wrap">
+  <nav class="tabs" aria-label="Views">
+    <a href="#play" id="t-play" aria-current="page">Enter games</a>
+    <a href="#sheet" id="t-sheet">Score sheet</a>
+  </nav>
+  <div id="note"></div>
+  <div id="board" class="board"></div>
+  <section id="entry" aria-labelledby="etitle" hidden>
+    <div class="ehead">
+      <h2 id="etitle">Game 1</h2>
+      <div class="mseg" id="emode" role="group" aria-label="How to enter this game">
+        <button type="button" data-mode="sum" aria-pressed="true">Game summary</button>
+        <button type="button" data-mode="play" aria-pressed="false">Round by round</button>
+      </div>
+      <p id="ehint"></p>
+    </div>
+    <div id="brush" class="brush" role="group" aria-label="Player"></div>
+    <div id="expose" class="expose" role="group" aria-labelledby="xl">
+      <span class="lbl" id="xl">卖 Sold <small id="xhint">at the start of this game · tap one, then who sold it</small></span>
+      <button type="button" data-x="QS" aria-pressed="false" aria-expanded="false" title="Counts double">猪 Q♠&#xFE0E;<span class="xb"></span></button>
+      <button type="button" data-x="JD" aria-pressed="false" aria-expanded="false" title="Counts double">羊 J♦&#xFE0E;<span class="xb"></span></button>
+      <button type="button" data-x="10C" aria-pressed="false" aria-expanded="false" title="Counts ×4">变压器 10♣&#xFE0E;<span class="xb"></span></button>
+      <button type="button" data-x="AH" aria-pressed="false" aria-expanded="false" title="Every heart counts double and stays minus, even if one player takes all 13">红桃 hearts<span class="xb"></span></button>
+      <div id="xpick" class="xpick" role="group" aria-labelledby="xq" hidden><span class="q" id="xq"></span><span id="xseats" class="xseats"></span><button type="button" class="btn quiet" data-xp="none" id="xnone">Not sold</button></div>
+    </div>
+    <div id="specials" class="cards sp" role="group" aria-label="Pig, sheep and transformer"></div>
+    <div id="hearts" class="cards ht" role="group" aria-label="Hearts"></div>
+    <p id="sumnote" class="pnote" hidden></p>
+    <div id="pmode" class="pmode" hidden>
+      <div class="phead">
+        <h3 id="ptitle" aria-live="polite"></h3>
+        <span id="psub" class="psub"></span>
+        <kbd id="ptyped" hidden></kbd>
+        <span class="grow"></span>
+        <button type="button" class="btn gold" id="psave" hidden></button>
+        <button type="button" class="btn" id="undo">Undo</button>
+      </div>
+      <div id="tbl" class="tbl" role="group" aria-label="This round"></div>
+      <div id="pnotes"></div>
+      <div id="deck" class="deck" role="group" aria-label="Cards: tap each one as it’s played"></div>
+      <p class="keys" id="pkeys">Keyboard: type a rank then a suit, like <kbd>Q</kbd> <kbd>S</kbd> or <kbd>10</kbd> <kbd>H</kbd> (<kbd>T</kbd> is 10 too). <kbd>Backspace</kbd> undoes. Before round 1, <kbd>1</kbd>–<kbd>4</kbd> pick who leads.</p>
+      <details id="rlogbox" class="rlogbox">
+        <summary id="rlogsum">Rounds so far</summary>
+        <div id="rlogset" class="rlogset"></div>
+        <div class="scroll"><table id="rlog" class="rlog"></table></div>
+      </details>
+    </div>
+    <div class="efoot">
+      <span id="left" class="left"></span>
+      <button type="button" class="btn" id="rest" hidden></button>
+      <span class="grow"></span>
+      <button type="button" class="btn quiet" id="clear" hidden>Clear</button>
+      <button type="button" class="btn quiet" id="cancel" hidden>Cancel</button>
+      <button type="button" class="btn quiet" id="delh" hidden>Delete game</button>
+      <button type="button" class="btn gold" id="save" disabled>Save game</button>
+    </div>
+  </section>
+</div>
+</div>
+
+<main class="wrap" id="v-sheet" hidden>
+  <section aria-labelledby="h-sheet">
+    <div class="shead">
+      <h2 id="h-sheet" class="sec">Score sheet</h2>
+      <button type="button" class="btn" id="csv-sheet" hidden>Download CSV</button>
+    </div>
+    <p class="sub" id="shsub"></p>
+    <figure class="chart" aria-labelledby="ccap">
+      <div class="legend" id="legend"></div>
+      <div class="plot" id="plot" tabindex="0" aria-label="Running totals graph. Use the left and right arrow keys to read each game.">
+        <svg id="svg" role="img" aria-label="Line graph of each player’s running total after every game"></svg>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <p class="empty-chart" id="cempty" hidden>The graph starts after the first game.</p>
+      <figcaption class="sub" id="ccap"></figcaption>
+    </figure>
+    <div class="scroll"><table class="sheet" id="sheet"></table></div>
+  </section>
+  <section aria-labelledby="h-allm">
+    <div class="shead">
+      <h2 id="h-allm" class="sec">All matches</h2>
+      <button type="button" class="btn" id="csv-all-s" hidden>Download all matches</button>
+    </div>
+    <p class="sub" id="allsub">Each player’s total at the end of every match. Tap a match to see its games.</p>
+    <div class="scroll"><table class="sheet" id="allm"></table></div>
+  </section>
+</main>
+
+<main class="wrap" id="v-play">
+  <section aria-labelledby="h-hist">
+    <div class="shead">
+      <h2 id="h-hist" class="sec">Games</h2>
+      <button type="button" class="btn" id="csv-game" hidden>Download CSV</button>
+    </div>
+    <p class="sub" id="hsub">Newest first. Tap a game’s number to fix it.</p>
+    <div class="scroll"><table id="hist"></table></div>
+  </section>
+
+  <section aria-labelledby="h-stats">
+    <div class="shead">
+      <h2 id="h-stats" class="sec">Who took what</h2>
+      <div class="seg" role="group" aria-label="Count across">
+        <button type="button" id="s-game" aria-pressed="true">This match</button>
+        <button type="button" id="s-all" aria-pressed="false">All matches</button>
+      </div>
+    </div>
+    <p class="sub" id="ssub"></p>
+    <div id="bars" class="bars"></div>
+    <div id="more">
+      <h3 class="sec3">红桃 Hearts by player</h3>
+      <p class="sub">Times each player took each heart.</p>
+      <div class="scroll"><table id="heat"></table></div>
+      <h3 class="sec3">Per player</h3>
+      <div class="scroll"><table id="ptab"></table></div>
+      <h3 class="sec3">卖 Selling</h3>
+      <p class="sub" id="sellsub"></p>
+      <div class="scroll"><table id="selltab"></table></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-games">
+    <div class="shead">
+      <h2 id="h-games" class="sec">Saved matches</h2>
+      <button type="button" class="btn" id="csv-all" hidden>Download all matches</button>
+    </div>
+    <p class="sub" id="gsub"></p>
+    <ul id="glist" class="glist"></ul>
+  </section>
+
+  <section aria-labelledby="h-rules">
+    <details id="rulesbox">
+      <summary><h2 id="h-rules" class="sec">Rules and players</h2><span id="rsum" class="sub"></span></summary>
+      <div class="rgrid">
+        <fieldset>
+          <legend>Players, in seat order</legend>
+          <div class="pn">
+            <label><span><i class="dot" style="--c:var(--c0)"></i>Seat 1</span><input type="text" id="pn0" maxlength="24" autocomplete="off"></label>
+            <label><span><i class="dot" style="--c:var(--c1)"></i>Seat 2</span><input type="text" id="pn1" maxlength="24" autocomplete="off"></label>
+            <label><span><i class="dot" style="--c:var(--c2)"></i>Seat 3</span><input type="text" id="pn2" maxlength="24" autocomplete="off"></label>
+            <label><span><i class="dot" style="--c:var(--c3)"></i>Seat 4</span><input type="text" id="pn3" maxlength="24" autocomplete="off"></label>
+          </div>
+          <p class="err" id="perr" role="alert"></p>
+        </fieldset>
+        <fieldset>
+          <legend>红桃 Heart values</legend>
+          <div class="pres"><button type="button" class="btn" data-pre="standard">Standard</button><button type="button" class="btn" data-pre="face">Face value</button></div>
+          <div class="hv" id="hv"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Pig, sheep and transformer</legend>
+          <label class="num"><span>猪 Pig, Q♠&#xFE0E;</span><input type="number" id="rpig"></label>
+          <label class="num"><span>羊 Sheep, J♦&#xFE0E;</span><input type="number" id="rsheep"></label>
+          <label class="num"><span>变压器 10♣&#xFE0E; when it’s the taker’s only card</span><input type="number" id="rtf"></label>
+          <p class="sub">Otherwise the transformer doubles everything else its taker won that game, in any round. Taking even a 0-point heart means it isn’t alone.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Options</legend>
+          <label class="chk"><input type="checkbox" id="rall"><span>全红: a player who takes all 13 hearts scores them as plus</span></label>
+          <label class="chk"><input type="checkbox" id="rflip"><span>If that player also takes the pig, it counts plus too (off: it stays minus, so a sold pig and all hearts make 0, unless they took all 16 cards: then the pig is plus as well)</span></label>
+          <label class="chk"><input type="checkbox" id="rexp"><span>卖 Selling: a sold pig or sheep counts double and a sold transformer is ×4. Sold hearts each count double (a −40 K♥&#xFE0E; becomes −80) and all stay minus, even if one player takes all 13.</span></label>
+          <label class="num"><span>Match ends when someone reaches</span><input type="number" id="rlose" placeholder="No limit"></label>
+          <p class="sub" id="rsweep"></p>
+        </fieldset>
+      </div>
+      <div class="racts">
+        <button type="button" class="btn danger" id="delg">Delete this match</button>
+      </div>
+    </details>
+  </section>
+</main>
+
+<dialog id="dlg-new" aria-labelledby="nt">
+  <form id="fnew" novalidate>
+    <h2 id="nt">New match</h2>
+    <p class="sub">Names in seat order. Spell them the same way each match so the all-matches counts add up.</p>
+    <div class="names">
+      <label><span>Seat 1</span><input type="text" id="n0" maxlength="24" autocomplete="off" list="known"></label>
+      <label><span>Seat 2</span><input type="text" id="n1" maxlength="24" autocomplete="off" list="known"></label>
+      <label><span>Seat 3</span><input type="text" id="n2" maxlength="24" autocomplete="off" list="known"></label>
+      <label><span>Seat 4</span><input type="text" id="n3" maxlength="24" autocomplete="off" list="known"></label>
+    </div>
+    <datalist id="known"></datalist>
+    <p class="sub" id="nrules"></p>
+    <p class="err" id="nerr" role="alert"></p>
+    <div class="acts"><button type="button" class="btn" id="ncancel">Cancel</button><button type="submit" class="btn gold">Start match</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-del" aria-labelledby="dt">
+  <form id="fdel">
+    <h2 id="dt">Delete this match?</h2>
+    <p id="dtext"></p>
+    <div class="acts"><button type="button" class="btn" id="dcancel">Keep it</button><button type="submit" class="btn fill">Delete match</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-csv" aria-labelledby="ct">
+  <h2 id="ct">Copy this CSV</h2>
+  <p class="sub">Your browser blocked copying. Select all the text below and copy it.</p>
+  <textarea id="csvtext" readonly></textarea>
+  <div class="acts"><button type="button" class="btn" id="cclose">Close</button></div>
+</dialog>
+
+<input type="file" id="openf" accept=".csv,text/csv" hidden>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script id="core">
+/* Scoring and data model. On the page a "match" runs until someone reaches the losing score and each
+   "game" in it is one deal; in this code and the saved data a match is a game and each deal is a hand.
+   Saved data: one db document per match at games/<id>:
+   {at, players:[4 names], rules:{hearts:[A..2], pig, sheep, tfAlone, allHearts, pigAll ('sweep'|'plus'), expose (selling), loseAt},
+    hands:{<handId>: {at, took:{card: seat 0-3}, shown:[sold cards], by:{sold card: seat that sold it},
+      play: null or {lead: seat that led round 1, dir: 1 (turns go seat 1→2→3→4) or -1 (1→4→3→2), cards:[every card in the order played]}} or null when deleted}}
+   A game entered round by round keeps play; took is then worked out from it. play holds whole rounds only
+   (it can stop early, once every scoring card is taken) and always agrees with took.
+   Card keys: QS pig, JD sheep, 10C transformer, AH..2H hearts; all 52 are rank + S H C D. */
+const GZ = (() => {
+  const RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'];
+  const SUITS = ['S', 'H', 'C', 'D'];
+  const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
+  const SPECIALS = [
+    {k: 'QS', r: 'Q', s: '♠', zh: '猪', en: 'Pig'},
+    {k: 'JD', r: 'J', s: '♦', zh: '羊', en: 'Sheep'},
+    {k: '10C', r: '10', s: '♣', zh: '变压器', en: 'Transformer'}
+  ];
+  const HEARTS = RANKS.map(r => r + 'H');
+  const CARDS = SPECIALS.map(c => c.k).concat(HEARTS);
+  const EXPOSABLE = ['QS', 'JD', '10C', 'AH'];
+  const PRESETS = {
+    standard: [-50, -40, -30, -20, -10, -10, -10, -10, -10, -10, 0, 0, 0],
+    face: [-50, -40, -30, -20, -10, -9, -8, -7, -6, -5, -10, -3, -2]
+  };
+  // pigAll: for a player who takes the pig and all 13 hearts, 'sweep' = the pig keeps its value
+  // (sold pig −200 + all hearts +200 = 0) unless they took all 16 cards, 'plus' = the pig turns plus anyway.
+  const RULES = {hearts: PRESETS.standard, pig: -100, sheep: 100, tfAlone: 50, allHearts: true, pigAll: 'sweep', expose: true, loseAt: -1000};
+  const int = (v, d) => { if (v == null || v === '') return d; const n = Math.round(Number(v)); return Number.isFinite(n) ? n : d };
+
+  function normRules(r) {
+    r = r && typeof r === 'object' ? r : {};
+    return {
+      hearts: Array.isArray(r.hearts) && r.hearts.length === 13 ? r.hearts.map((v, i) => int(v, PRESETS.standard[i])) : PRESETS.standard.slice(),
+      pig: int(r.pig, RULES.pig), sheep: int(r.sheep, RULES.sheep), tfAlone: int(r.tfAlone, RULES.tfAlone),
+      // older saves had pigFlips, then pigAll 'minus' (the pig minus even when one player took all 16);
+      // both are rescored with the sweep rule
+      allHearts: r.allHearts !== false, pigAll: r.pigAll === 'plus' ? 'plus' : 'sweep', expose: r.expose !== false,
+      loseAt: r.loseAt === null || r.loseAt === '' ? null : int(r.loseAt, RULES.loseAt)
+    };
+  }
+
+  // Cards sold (卖) at the start of a hand that count under these rules. Saved as h.shown.
+  // AH in the list means the hearts were sold (卖红桃).
+  const soldSet = (h, R) => new Set(R.expose ? h.shown || [] : []);
+
+  // Points for each seat in one hand. h = {took, shown}; works on a half-entered hand too.
+  function handScores(h, R) {
+    const took = h.took || {}, ex = soldSet(h, R);
+    const full = Math.abs(R.hearts.reduce((a, b) => a + b, 0));
+    return [0, 1, 2, 3].map(p => {
+      let n = 0, v = 0;
+      // sold hearts (卖红桃) each count double
+      const hx = ex.has('AH') ? 2 : 1;
+      HEARTS.forEach((k, i) => { if (took[k] === p) { n++; v += R.hearts[i] * hx } });
+      // all 13 hearts score plus, unless the hearts were sold: then every heart stays minus
+      const all = n === 13 && R.allHearts && !ex.has('AH');
+      if (all) v = full;
+      const pig = took.QS === p, sheep = took.JD === p, tf = took['10C'] === p;
+      // the pig turns plus for a player who took everything (all 16), or with all hearts if pigAll is 'plus'
+      const flip = R.allHearts && (n === 13 && sheep && tf || all && R.pigAll === 'plus');
+      if (pig) v += (flip ? Math.abs(R.pig) : R.pig) * (ex.has('QS') ? 2 : 1);
+      if (sheep) v += R.sheep * (ex.has('JD') ? 2 : 1);
+      if (tf) v = n || pig || sheep ? v * (ex.has('10C') ? 4 : 2) : R.tfAlone * (ex.has('10C') ? 2 : 1);
+      return v || 0;
+    });
+  }
+
+  /* ---- round by round ----
+     Each round (trick) the leader plays any card and the others follow in turn; the highest card of the
+     suit led wins it, and its winner leads the next round. */
+  const IN_DECK = new Set(DECK), SCORING = new Set(CARDS);
+  const suitOf = k => k.slice(-1), high = k => 13 - RANKS.indexOf(k.slice(0, -1));
+  const seatAt = (lead, dir, j) => (lead + dir * j + 8) % 4;
+  // A clean copy of a round-by-round record. whole: keep whole rounds only, and none at all (null) without one.
+  function normPlay(p, whole) {
+    if (!p || typeof p !== 'object') return whole ? null : {lead: null, dir: 1, cards: []};
+    const lead = Number.isInteger(p.lead) && p.lead >= 0 && p.lead < 4 ? p.lead : null, dir = p.dir === -1 ? -1 : 1;
+    const cards = [];
+    if (lead !== null) for (const c of Array.isArray(p.cards) ? p.cards : []) { if (!IN_DECK.has(c) || cards.includes(c)) break; cards.push(c) }
+    if (!whole) return {lead, dir, cards};
+    cards.length -= cards.length % 4;
+    return cards.length ? {lead, dir, cards} : null;
+  }
+  // Plays a record through: who played each card, who won each round, which scoring cards each seat took,
+  // whose turn it is, and slips (a player who couldn't follow a suit and later plays it).
+  function replay(p) {
+    const P = normPlay(p, false), rounds = [], took = {}, out = [{}, {}, {}, {}], slips = [];
+    let lead = P.lead;
+    for (let i = 0; i < P.cards.length; i += 4) {
+      const cs = P.cards.slice(i, i + 4), led = suitOf(cs[0]), n = rounds.length;
+      const r = {n, lead, plays: cs.map((c, j) => ({c, p: seatAt(lead, P.dir, j), i: i + j})), win: null};
+      for (const x of r.plays) { const was = out[x.p][suitOf(x.c)]; if (was !== undefined) slips.push({i: x.i, p: x.p, s: suitOf(x.c), r: was}) }
+      for (const x of r.plays) if (suitOf(x.c) !== led && out[x.p][led] === undefined) out[x.p][led] = n;
+      if (cs.length === 4) {
+        r.win = r.plays.filter(x => suitOf(x.c) === led).reduce((a, b) => high(b.c) > high(a.c) ? b : a).p;
+        for (const x of r.plays) if (SCORING.has(x.c)) took[x.c] = r.win;
+        lead = r.win;
+      }
+      rounds.push(r);
+    }
+    const n = P.cards.length;
+    return {lead: P.lead, dir: P.dir, cards: P.cards, n, rounds, took, out, slips,
+      next: P.lead === null || n >= 52 ? null : seatAt(lead, P.dir, n % 4),
+      scored: CARDS.every(k => took[k] !== undefined)};
+  }
+  // Does a record agree with who took what?
+  const fits = (p, took) => Object.entries(replay(p).took).every(([k, s]) => took[k] === s);
+  // In the last round everyone holds one card. If the suits players couldn't follow earlier leave only
+  // one way to deal out the cards still unplayed, this gives them in playing order; otherwise null.
+  function lastRound(p) {
+    const rp = replay(p);
+    if (rp.n < 48 || rp.n >= 52) return null;
+    const left = DECK.filter(c => !rp.cards.includes(c)), who = left.map((_, j) => seatAt(rp.next, rp.dir, j));
+    const found = [];
+    const go = (j, used, seq) => {
+      if (found.length > 1) return;
+      if (j === left.length) { found.push(seq); return }
+      left.forEach((c, x) => { if (!used.has(x) && rp.out[who[j]][suitOf(c)] === undefined) go(j + 1, new Set(used).add(x), seq.concat(c)) });
+    };
+    go(0, new Set(), []);
+    return found.length === 1 ? found[0] : null;
+  }
+
+  function calc(g) {
+    const R = g.rules, tot = [0, 0, 0, 0];
+    let over = null;
+    const rows = g.hands.map((h, i) => {
+      const sc = handScores(h, R);
+      sc.forEach((v, p) => { tot[p] += v });
+      const run = tot.slice();
+      if (over === null && R.loseAt !== null && run.some(t => t <= R.loseAt)) over = i;
+      return {h, i, sc, run};
+    });
+    return {rows, tot, over};
+  }
+
+  function normGame(id, d) {
+    d = d && typeof d === 'object' ? d : {};
+    const pl = Array.isArray(d.players) ? d.players : [];
+    const players = [0, 1, 2, 3].map(i => String(pl[i] ?? '').trim().slice(0, 24) || 'Player ' + (i + 1));
+    const hands = Object.entries(d.hands && typeof d.hands === 'object' ? d.hands : {})
+      .filter(([, h]) => h && typeof h === 'object' && h.took && typeof h.took === 'object')
+      .map(([hid, h]) => {
+        const took = {};
+        CARDS.forEach(k => { const p = h.took[k]; if (Number.isInteger(p) && p >= 0 && p < 4) took[k] = p });
+        const shown = Array.isArray(h.shown) ? h.shown.filter(k => EXPOSABLE.includes(k)) : [], by = {};
+        shown.forEach(k => { const p = h.by && h.by[k]; if (Number.isInteger(p) && p >= 0 && p < 4) by[k] = p });
+        let play = normPlay(h.play, true);
+        if (play && !fits(play, took)) play = null;
+        return {id: hid, at: Number(h.at) || 0, took, shown, by, play};
+      })
+      .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+    return {id, at: Number(d.at) || 0, players, rules: normRules(d.rules), hands};
+  }
+
+  // Counts per player name across the given games (oldest first, so the latest spelling wins).
+  function tally(games) {
+    const P = new Map();
+    for (const g of games) {
+      const c = calc(g);
+      if (!c.rows.length) continue;
+      const st = g.players.map(name => {
+        const key = name.toLowerCase();
+        if (!P.has(key)) P.set(key, {name, games: 0, lost: 0, hands: 0, pts: 0, best: null, worst: null, pig: 0, sheep: 0, tf: 0, full: 0, sweep: 0, hearts: RANKS.map(() => 0),
+          sold: 0, pigSold: 0, pigAway: 0, sheepSold: 0, sheepKept: 0, tfSold: 0, tfAway: 0, heartsSold: 0, sellGames: 0, sellPts: 0});
+        const s = P.get(key);
+        s.name = name;
+        return s;
+      });
+      st.forEach(s => { s.games++ });
+      if (c.over !== null) { const run = c.rows[c.over].run, lo = Math.min(...run); run.forEach((t, p) => { if (t === lo) st[p].lost++ }) }
+      for (const {h, sc} of c.rows) {
+        st.forEach((s, p) => {
+          s.hands++;
+          s.pts += sc[p];
+          if (s.best === null || sc[p] > s.best) s.best = sc[p];
+          if (s.worst === null || sc[p] < s.worst) s.worst = sc[p];
+          let n = 0;
+          HEARTS.forEach((k, i) => { if (h.took[k] === p) { s.hearts[i]++; n++ } });
+          const pig = h.took.QS === p, sheep = h.took.JD === p, tf = h.took['10C'] === p;
+          s.pig += pig; s.sheep += sheep; s.tf += tf;
+          if (n === 13) { s.full++; if (pig && sheep && tf) s.sweep++ }
+        });
+        // Selling, counted for whoever sold (sales saved before sellers were recorded have none)
+        const sellers = new Set();
+        soldSet(h, g.rules).forEach(k => {
+          const p = h.by ? h.by[k] : undefined;
+          if (p === undefined) return;
+          const s = st[p], kept = h.took[k] === p;
+          s.sold++;
+          sellers.add(p);
+          if (k === 'QS') { s.pigSold++; if (!kept) s.pigAway++ }
+          else if (k === 'JD') { s.sheepSold++; if (kept) s.sheepKept++ }
+          else if (k === '10C') { s.tfSold++; if (!kept) s.tfAway++ }
+          else s.heartsSold++;
+        });
+        sellers.forEach(p => { st[p].sellGames++; st[p].sellPts += sc[p] });
+      }
+    }
+    return [...P.values()];
+  }
+
+  function tookText(h, p, R) {
+    const ex = soldSet(h, R), out = [], x = k => ex.has(k) ? ' (sold)' : '';
+    if (h.took.QS === p) out.push('pig Q♠' + x('QS'));
+    if (h.took.JD === p) out.push('sheep J♦' + x('JD'));
+    if (h.took['10C'] === p) out.push('transformer 10♣' + x('10C'));
+    const hs = RANKS.filter(r => h.took[r + 'H'] === p);
+    if (hs.length === 13) out.push('all 13 hearts' + x('AH'));
+    else if (hs.length) out.push('hearts ' + hs.join(' ') + (hs[0] === 'A' ? x('AH') : ''));
+    return out.join(', ') || 'nothing';
+  }
+
+  // CSV: one row per game (deal) with who took each card, what was sold and each seat's points and
+  // running total, then the match's rules and id, so the standalone tracker can read its own file back.
+  // A match with no games yet is one row with an empty game number. Points and totals are worked
+  // out again on reading; only names, cards, sold cards, rules and rounds are read.
+  // rounds, for a game entered round by round: who played what, in order, rounds split by |
+  // ("Ann:2C Bo:5C Cy:KC Di:AC | Di:3D Ann:...").
+  const SOLD_NAMES = {QS: 'pig', JD: 'sheep', '10C': 'transformer', AH: 'hearts'};
+  const CARD_COLS = ['pig_QS', 'sheep_JD', 'transformer_10C', ...RANKS.map(r => 'heart_' + r)];
+  const RULE_COLS = ['rule_hearts', 'rule_pig', 'rule_sheep', 'rule_transformer_alone', 'rule_all_hearts_plus', 'rule_pig_plus_with_all_hearts', 'rule_selling', 'rule_match_ends_at'];
+  const seatCols = s => [1, 2, 3, 4].map(n => s + n);
+  const SOLD_BY_COLS = EXPOSABLE.map(k => SOLD_NAMES[k] + '_sold_by'); // who sold each card, by name
+  const HEAD = ['match_started', 'game', ...seatCols('seat_'), ...CARD_COLS, 'sold', ...seatCols('points_'), ...seatCols('total_'), ...SOLD_BY_COLS, ...RULE_COLS, 'match_id', 'rounds'];
+  const roundsText = (h, players) => h.play ? replay(h.play).rounds.map(r => r.plays.map(x => players[x.p] + ':' + x.c).join(' ')).join(' | ') : '';
+  function playFromText(text, players) {
+    const seat = new Map(players.map((p, i) => [p.toLowerCase(), i])), seq = [];
+    for (const part of String(text).split('|')) {
+      const re = /\s*(.+?):((?:10|[2-9]|[AKQJ])[SHCD])(?=\s|$)/gi;
+      let m;
+      while ((m = re.exec(part))) seq.push([seat.get(m[1].trim().toLowerCase()), m[2].toUpperCase()]);
+    }
+    if (seq.length < 4 || seq.some(([p]) => p === undefined)) return null;
+    const play = normPlay({lead: seq[0][0], dir: (seq[1][0] - seq[0][0] + 4) % 4 === 3 ? -1 : 1, cards: seq.map(x => x[1])}, true);
+    // the players written down must be the ones whose turn it was
+    return play && play.cards.length === seq.length && replay(play).rounds.flatMap(r => r.plays).every((x, i) => x.p === seq[i][0]) ? play : null;
+  }
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = ms => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}` };
+  function csv(games) {
+    const q = v => { let s = String(v); if (/^[=+\-@\t\r]/.test(s) && isNaN(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s };
+    const yn = b => b ? 'yes' : 'no';
+    const out = [HEAD.join(',')];
+    for (const g of games) {
+      const c = calc(g), t = stamp(g.at), R = g.rules;
+      const tail = [RANKS.map((r, i) => r + ':' + R.hearts[i]).join(' '), R.pig, R.sheep, R.tfAlone, yn(R.allHearts), yn(R.pigAll === 'plus'), yn(R.expose), R.loseAt === null ? '' : R.loseAt, g.id];
+      if (!c.rows.length) out.push([t, '', ...g.players, ...CARD_COLS.map(() => ''), '', ...Array(12).fill(''), ...tail, ''].map(q).join(','));
+      c.rows.forEach(({h, i, sc, run}) => {
+        const sold = soldSet(h, R), who = k => h.took[k] == null ? '' : g.players[h.took[k]];
+        const seller = k => sold.has(k) && h.by && h.by[k] !== undefined ? g.players[h.by[k]] : '';
+        out.push([t, i + 1, ...g.players, ...CARDS.map(who), EXPOSABLE.filter(k => sold.has(k)).map(k => SOLD_NAMES[k]).join(' '), ...sc, ...run, ...EXPOSABLE.map(seller), ...tail, roundsText(h, g.players)].map(q).join(','));
+      });
+    }
+    return out.join('\r\n') + '\r\n';
+  }
+
+  // Reading a CSV back: quoted fields, doubled quotes, line breaks inside quotes, CRLF and a BOM.
+  function parseRows(text) {
+    const rows = [], s = String(text).replace(/^\uFEFF/, '');
+    let row = [], f = '', quoted = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (quoted) {
+        if (ch !== '"') f += ch;
+        else if (s[i + 1] === '"') { f += '"'; i++ }
+        else quoted = false;
+      } else if (ch === '"') quoted = true;
+      else if (ch === ',') { row.push(f); f = '' }
+      else if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && s[i + 1] === '\n') i++;
+        row.push(f); rows.push(row); row = []; f = '';
+      } else f += ch;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row) }
+    return rows;
+  }
+  const hash = s => { let h = 5381; for (const ch of s) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36) };
+  const whenOf = s => {
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(s);
+    if (m) return new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)).getTime();
+    const t = Date.parse(s);
+    return Number.isFinite(t) ? t : Date.now();
+  };
+  function fromCSV(text) {
+    const rows = parseRows(text).filter(r => r.some(v => v.trim() !== ''));
+    if (!rows.length) return [];
+    const head = rows[0].map(h => h.trim().toLowerCase());
+    if (!head.includes('seat_1')) throw new Error('it has no seat_1 column, so it isn’t a Gong Zhu tracker file');
+    const matches = new Map();
+    for (const r of rows.slice(1)) {
+      const get = name => { const i = head.indexOf(name.toLowerCase()); let v = i < 0 ? '' : String(r[i] ?? '').trim(); if (/^'[=+\-@\t]/.test(v)) v = v.slice(1); return v };
+      const flag = (name, d) => { const v = get(name); return v === '' ? d : !/^(no|n|false|0|off)$/i.test(v) };
+      const players = seatCols('seat_').map(get);
+      if (!players.some(Boolean)) continue;
+      const started = get('match_started');
+      const id = get('match_id').replace(/[^A-Za-z0-9_\-.~:@+]/g, '').slice(0, 60) || 'm' + hash(started + '|' + players.join('|'));
+      if (!matches.has(id)) {
+        const hv = {}, lose = get('rule_match_ends_at');
+        get('rule_hearts').split(/\s+/).forEach(t => { const m = /^(A|K|Q|J|10|[2-9]):(-?\d+)$/i.exec(t); if (m) hv[m[1].toUpperCase()] = +m[2] });
+        matches.set(id, {at: whenOf(started), players, hands: {}, rules: {
+          hearts: RANKS.every(k => k in hv) ? RANKS.map(k => hv[k]) : undefined,
+          pig: get('rule_pig'), sheep: get('rule_sheep'), tfAlone: get('rule_transformer_alone'),
+          // files from before the rule change had rule_pig_turns_plus; they are rescored with the pig keeping its value
+          allHearts: flag('rule_all_hearts_plus', true), pigAll: flag('rule_pig_plus_with_all_hearts', false) ? 'plus' : 'sweep',
+          expose: flag('rule_selling', true),
+          loseAt: !head.includes('rule_match_ends_at') ? undefined : lose === '' ? null : lose
+        }});
+      }
+      const m = matches.get(id), n = parseInt(get('game'), 10);
+      if (!(n > 0)) continue;
+      const seat = new Map(m.players.map((p, i) => [p.toLowerCase(), i])), took = {};
+      CARD_COLS.forEach((col, i) => { const p = seat.get(get(col).toLowerCase()); if (p !== undefined) took[CARDS[i]] = p });
+      const words = get('sold').toLowerCase().split(/[\s,;]+/);
+      if (words.includes('heart_a')) words.push('hearts'); // older files named the hearts sale heart_A
+      const shown = EXPOSABLE.filter(k => words.includes(SOLD_NAMES[k].toLowerCase())), by = {};
+      shown.forEach(k => { const p = seat.get(get(SOLD_NAMES[k] + '_sold_by').toLowerCase()); if (p !== undefined) by[k] = p });
+      m.hands['h' + n] = {at: m.at + n, took, shown, by, play: playFromText(get('rounds'), m.players)};
+    }
+    return [...matches].map(([id, m]) => normGame(id, m));
+  }
+
+  return {RANKS, SUITS, SPECIALS, HEARTS, CARDS, DECK, EXPOSABLE, PRESETS, RULES, normRules, soldSet, normGame, handScores, calc, tally, tookText, csv, fromCSV, normPlay, replay, fits, lastRound};
+})();
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const fmt = n => n > 0 ? '+' + n.toLocaleString() : n < 0 ? '\u2212' + (-n).toLocaleString() : '0';
+const {RANKS, SPECIALS, CARDS, DECK, EXPOSABLE, PRESETS, RULES} = GZ;
+const FILE = 'gong-zhu-data.csv', BACKUP = 'gong-zhu-data-backup.csv';
+const STANDALONE = !window.claude; // opened as a file from a folder rather than on claude.ai
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* S.mode: 'wait' (connecting) · 'live' (claude.ai database) · 'local' (claude.ai, nothing saved)
+   · 'pick' / 'reconnect' (standalone, folder not chosen or not allowed yet) · 'file' (standalone,
+   saving to FILE in the chosen folder) · 'manual' (standalone in a browser that can't write files) */
+const S = {mode: 'wait', confirmed: false, slow: false, dead: '', err: '', ro: false, pending: 0, games: new Map(), cur: null, dirName: '', here: true, unsaved: false};
+const ready = () => ['live', 'local', 'file', 'manual'].includes(S.mode);
+const pend = new Set(), chain = {};
+let db = null, dl = null, raw = new Map(), drafts = {}, brush = 0, built = '', selHTML = '', statsAll = false, toastT = 0, waitT = 0;
+
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
+};
+/* A draft is the game being entered: {took, shown, by, mode, play, edit, stash}. mode 'sum' places the
+   scoring cards after the last round; mode 'play' records every card as it's played (play, as saved).
+   Switching keeps both, so a game can start round by round and be finished as a summary. */
+// Turn direction for a new game: whatever this match used last.
+const dirFor = g => { const h = g ? [...g.hands].reverse().find(x => x.play) : null; return h ? h.play.dir : 1 };
+const entryMode = () => ls.get('gz.entry', 'sum') === 'play' ? 'play' : 'sum';
+const blank = g => ({took: {}, shown: [], by: {}, mode: entryMode(), play: {lead: null, dir: dirFor(g), cards: []}, edit: null, stash: null});
+const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const byAt = (a, b) => a.at - b.at || (a.id < b.id ? -1 : 1);
+const when = ms => new Date(ms).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+const list = () => [...S.games.values()].sort((a, b) => b.at - a.at);
+const real = () => S.games.size > 0;
+const label = g => `${when(g.at)} · ${g.players.join(', ')} · ${g.hands.length} game${g.hands.length === 1 ? '' : 's'}`;
+const canWrite = g => !!g && !S.ro;
+const clean = v => String(v).trim().replace(/\s+/g, ' ').slice(0, 24);
+const checkNames = ns => ns.some(n => !n) ? 'Every seat needs a name.' : new Set(ns.map(n => n.toLowerCase())).size < ns.length ? 'Each player needs a different name.' : '';
+
+function cleanDraft(d, deep = true) {
+  const took = {};
+  if (d && d.took && typeof d.took === 'object') CARDS.forEach(k => { const p = d.took[k]; if (Number.isInteger(p) && p >= 0 && p < 4) took[k] = p });
+  const by = {};
+  if (d && d.by && typeof d.by === 'object') EXPOSABLE.forEach(k => { const p = d.by[k]; if (Number.isInteger(p) && p >= 0 && p < 4) by[k] = p });
+  return {took, shown: Array.isArray(d && d.shown) ? d.shown.filter(k => EXPOSABLE.includes(k)) : [], by,
+    mode: d && d.mode === 'play' ? 'play' : 'sum', play: GZ.normPlay(d && d.play, false),
+    edit: d && typeof d.edit === 'string' ? d.edit : null, stash: deep && d && d.stash ? cleanDraft(d.stash, false) : null};
+}
+const draft = g => drafts[g.id] || (drafts[g.id] = blank(g));
+function saveDrafts() {
+  if (S.confirmed) for (const k of Object.keys(drafts)) if (!S.games.has(k)) delete drafts[k];
+  ls.set('gz.drafts', drafts);
+}
+
+function game() {
+  if (!ready() || !real()) return null;
+  if (!S.games.has(S.cur)) { const last = ls.get('gz.game', ''); S.cur = S.games.has(last) ? last : list()[0].id }
+  return S.games.get(S.cur);
+}
+
+/* ---------- saving: each change is applied here at once, then written to the game's document ---------- */
+function applyOp(o) {
+  if (o.kind === 'new') { if (!S.games.has(o.gid)) S.games.set(o.gid, GZ.normGame(o.gid, o.data)); return }
+  if (o.kind === 'del') { S.games.delete(o.gid); return }
+  const g = S.games.get(o.gid);
+  if (!g) return;
+  if (o.kind === 'put') {
+    const p = o.hand.play;
+    g.hands = g.hands.filter(h => h.id !== o.id).concat({id: o.id, at: o.hand.at, took: {...o.hand.took}, shown: [...o.hand.shown], by: {...o.hand.by}, play: p ? {lead: p.lead, dir: p.dir, cards: [...p.cards]} : null}).sort(byAt);
+  }
+  else if (o.kind === 'drop') g.hands = g.hands.filter(h => h.id !== o.id);
+  else if (o.kind === 'patch') {
+    if (o.data.players) g.players = o.data.players.slice();
+    if (o.data.rules) g.rules = GZ.normRules(o.data.rules);
+  }
+}
+async function attempt(gid, fn) {
+  try { await fn(db.doc('games/' + gid)) }
+  catch (e) {
+    if (!e || e.code !== 'unavailable') throw e;
+    await new Promise(r => setTimeout(r, 600 + Math.random() * 900));
+    await fn(db.doc('games/' + gid));
+  }
+}
+function fail(o, e) {
+  const c = e && e.code;
+  if (c === 'invalid_argument' && (o.kind === 'new' || raw.has(o.gid))) { S.ro = true; S.err = 'This tracker is view-only for you, so that change wasn’t saved.' }
+  else if (c === 'invalid_argument') S.err = 'That match was deleted on another device, so the change wasn’t saved.';
+  else if (c === 'quota_exceeded') S.err = 'The tracker’s storage is full. Delete old matches to make room.';
+  else S.err = 'Couldn’t save: ' + ((e && e.message) || 'connection problem') + '.';
+}
+function op(o, fn, onFail) {
+  applyOp(o);
+  if (S.mode === 'live') {
+    pend.add(o);
+    S.pending++;
+    chain[o.gid] = (chain[o.gid] || Promise.resolve())
+      .then(() => attempt(o.gid, fn))
+      .then(() => { S.err = '' }, e => { fail(o, e); if (onFail) onFail() })
+      .finally(() => { pend.delete(o); S.pending--; fromServer(); render() });
+  } else if (S.mode === 'file') saveFile();
+  else if (S.mode === 'manual') S.unsaved = true;
+  render();
+}
+function fromServer() {
+  if (S.mode !== 'live') return;
+  S.games = new Map([...raw].map(([id, d]) => [id, GZ.normGame(id, d)]));
+  pend.forEach(applyOp);
+}
+
+/* ---------- standalone: every change rewrites FILE in the folder the tracker was opened from ---------- */
+let savedH = null, fileH = null, writing = null, again = false;
+// The browser's own storage remembers the chosen folder between visits (never the games).
+function idb(op, val) {
+  return new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('gong-zhu', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onerror = () => rej(r.error);
+      r.onsuccess = () => {
+        try {
+          const st = r.result.transaction('kv', op === 'get' ? 'readonly' : 'readwrite').objectStore('kv');
+          const q = op === 'get' ? st.get('dir') : st.put(val, 'dir');
+          q.onsuccess = () => res(q.result);
+          q.onerror = () => rej(q.error);
+        } catch (e) { rej(e) }
+      };
+    } catch (e) { rej(e) }
+  });
+}
+async function connectFile() {
+  if (typeof window.showDirectoryPicker !== 'function') { S.mode = 'manual'; return render() }
+  try {
+    // the folder chosen last time, if the browser kept it (give up after 2 s and just ask again)
+    const h = await Promise.race([idb('get'), new Promise(r => setTimeout(r, 2000))]);
+    if (h) {
+      savedH = h;
+      S.dirName = h.name;
+      if ((await h.queryPermission({mode: 'readwrite'})) === 'granted') return openFolder(h);
+      S.mode = 'reconnect';
+      return render();
+    }
+  } catch {}
+  S.mode = 'pick';
+  render();
+}
+async function openFolder(h) {
+  try {
+    const fh = await h.getFileHandle(FILE, {create: true});
+    const text = await (await fh.getFile()).text();
+    const ms = GZ.fromCSV(text);
+    savedH = h;
+    fileH = fh;
+    S.games = new Map(ms.map(m => [m.id, m]));
+    S.dirName = h.name;
+    S.mode = 'file';
+    S.err = '';
+    const me = decodeURIComponent(location.pathname.split('/').pop() || '');
+    S.here = !me || await h.getFileHandle(me).then(() => true, () => false);
+    idb('put', h).catch(() => {});
+    if (!text.trim()) saveFile();
+    else try { // keep the file as it was when opened, in case a change goes wrong
+      const w = await (await h.getFileHandle(BACKUP, {create: true})).createWritable();
+      await w.write('\uFEFF' + text.replace(/^\uFEFF/, '')); // reading drops the BOM that tells Excel it's UTF-8
+      await w.close();
+    } catch {}
+  } catch (e) {
+    S.err = `Couldn’t read ${FILE}: ${(e && e.message) || e}`;
+    if (S.mode !== 'file') S.mode = 'pick';
+  }
+  render();
+}
+async function pickFolder() {
+  try { await openFolder(await window.showDirectoryPicker({id: 'gong-zhu', mode: 'readwrite'})) }
+  catch (e) { if (!e || e.name !== 'AbortError') { S.err = `Couldn’t use that folder: ${(e && e.message) || e}`; render() } }
+}
+async function reconnect() {
+  // Ask straight away, inside the click: the browser only shows its prompt for a fresh click.
+  try { if (savedH && (await savedH.requestPermission({mode: 'readwrite'})) === 'granted') return openFolder(savedH) } catch {}
+  S.err = `Your browser didn’t allow the tracker to use “${S.dirName}”. Choose the folder again.`;
+  render();
+}
+// One write at a time; changes made during a write are saved by one more write straight after.
+function saveFile() {
+  if (S.mode !== 'file' || !fileH) return;
+  if (writing) { again = true; return }
+  S.pending++;
+  writing = (async () => {
+    try {
+      do {
+        again = false;
+        const w = await fileH.createWritable();
+        await w.write('\uFEFF' + GZ.csv(list().reverse()));
+        await w.close();
+      } while (again);
+      S.err = '';
+    } catch (e) {
+      S.err = `Couldn’t save ${FILE} (${(e && e.message) || e}). If it’s open in Excel, close it there, then try again.`;
+    } finally {
+      writing = null;
+      S.pending--;
+      render();
+    }
+  })();
+}
+function saveBlob(text, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + text], {type: 'text/csv;charset=utf-8'}));
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+async function connect() {
+  const c = window.claude;
+  if (STANDALONE) return connectFile();
+  if (typeof c.use !== 'function') return goLocal();
+  c.use('downloads').then(x => { dl = x || null; render() }).catch(() => {});
+  try { db = await c.use('db') } catch { db = null }
+  if (!db) return goLocal();
+  c.use('user').then(u => u && u.can ? u.can('data.write') : null).then(w => { if (w === false) { S.ro = true; render() } }).catch(() => {});
+  waitT = setTimeout(() => { S.slow = true; render() }, 10000);
+  try {
+    db.collection('games').onSnapshot(snap => {
+      raw = new Map(snap.docs.map(d => [d.id, d.data()]));
+      if (!snap.metadata.fromCache) { S.confirmed = true; S.slow = false; clearTimeout(waitT) }
+      if (S.mode === 'wait' && (S.confirmed || raw.size)) S.mode = 'live';
+      fromServer();
+      render();
+    }, e => {
+      clearTimeout(waitT);
+      S.dead = (e && e.message) || 'the connection was lost';
+      if (S.mode === 'wait') S.mode = 'local';
+      render();
+    });
+  } catch (e) { S.dead = (e && e.message) || 'unknown error'; goLocal() }
+}
+function goLocal() { clearTimeout(waitT); S.mode = 'local'; render() }
+
+/* ---------- drawing ---------- */
+function render() {
+  const g = game();
+  renderTop(g); renderNote(g); renderBoard(g); renderEntry(g); renderHist(g); renderStats(g); renderGames(g); renderRules(g); renderSheet(g);
+}
+
+/* ---------- views: #play (enter games) and #sheet (score sheet) ---------- */
+const view = () => location.hash === '#sheet' ? 'sheet' : 'play';
+function showView() {
+  const v = view();
+  $('v-play').hidden = v !== 'play';
+  $('v-sheet').hidden = v !== 'sheet';
+  $('t-play').setAttribute('aria-current', v === 'play' ? 'page' : 'false');
+  $('t-sheet').setAttribute('aria-current', v === 'sheet' ? 'page' : 'false');
+  render();
+}
+addEventListener('hashchange', showView);
+
+const SOLD_LABEL = {QS: '猪', JD: '羊', '10C': '变', AH: '红桃'};
+const CARD_HEAD = {QS: '猪', JD: '羊', '10C': '变'};
+const CARD_TITLE = {QS: 'Pig Q♠', JD: 'Sheep J♦', '10C': 'Transformer 10♣'};
+// Shortest prefixes that still tell the four players apart (Ann → A, or Lan/Lu → La/Lu).
+function abbr(names) {
+  for (let n = 1; n <= 4; n++) {
+    const a = names.map(s => [...s].slice(0, n).join(''));
+    if (new Set(a.map(x => x.toLowerCase())).size === names.length) return a;
+  }
+  return names;
+}
+function resultText(g, c) {
+  if (!c.rows.length) return 'no games yet';
+  const at = c.over !== null ? c.rows[c.over].run : c.tot, lo = Math.min(...at), hi = Math.max(...at);
+  return c.over !== null
+    ? `${g.players.filter((_, p) => at[p] === lo).join(' and ')} reached ${fmt(lo)} in game ${c.over + 1} (猪)`
+    : `${g.players.filter((_, p) => at[p] === hi).join(' and ')} leading on ${fmt(hi)}`;
+}
+
+function renderSheet(g) {
+  if (view() !== 'sheet') return;
+  const c = g ? GZ.calc(g) : null;
+  $('shsub').textContent = g ? `${when(g.at)} · ${g.players.join(', ')} · ${c.rows.length} game${c.rows.length === 1 ? '' : 's'} · ${resultText(g, c)}` : '';
+  $('csv-sheet').hidden = !c || !c.rows.length;
+  $('csv-sheet').textContent = dl || STANDALONE ? 'Download CSV' : 'Copy CSV';
+  $('legend').innerHTML = g ? g.players.map((name, p) => `<span style="--c:var(--c${p})"><i></i>${esc(name)}</span>`).join('') : '';
+  $('sheet').innerHTML = g ? sheetHTML(g, c) : '';
+  renderAll(g);
+  drawChart();
+}
+
+function sheetHTML(g, c) {
+  const ab = abbr(g.players), w = canWrite(g);
+  const names = g.players.map((name, p) => `<th scope="col"${p ? '' : ' class="grp"'}><i class="dot" style="--c:var(--c${p})"></i> ${esc(name)}</th>`).join('');
+  const cards = CARDS.map((k, i) => `<th scope="col" class="${i ? '' : 'grp'}${i > 2 ? ' hh' : ''}" title="${CARD_TITLE[k] || k.slice(0, -1) + ' of hearts'}">${CARD_HEAD[k] || k.slice(0, -1)}</th>`).join('');
+  const head = `<thead><tr><th scope="col" rowspan="2" class="fc">Game</th><th scope="colgroup" colspan="4" class="grp">Points</th><th scope="colgroup" colspan="4" class="grp">Running total</th><th scope="colgroup" colspan="16" class="grp">Who took each card</th><th scope="col" rowspan="2" class="grp">卖 Sold</th><th scope="col" rowspan="2" class="grp" title="Rounds entered round by round">Rounds</th></tr><tr>${names}${names}${cards}</tr></thead>`;
+  if (!c.rows.length) return head + '<tbody><tr><td class="fc empty" colspan="27">No games yet. Enter each one on the Enter games tab once its last round is played.</td></tr></tbody>';
+  const body = c.rows.map(({h, i, sc, run}) => {
+    const sold = GZ.soldSet(h, g.rules), over = i === c.over, lo = Math.min(...run);
+    return `<tr${over ? ' class="over"' : ''}><th scope="row" class="fc">${w ? `<button type="button" class="hn" data-fix="${esc(h.id)}" aria-label="Fix game ${i + 1}">${i + 1}</button>` : i + 1}</th>`
+      + sc.map((v, p) => `<td${p ? '' : ' class="grp"'}>${fmt(v)}</td>`).join('')
+      + run.map((v, p) => `<td class="rt${p ? '' : ' grp'}">${fmt(v)}${over && v === lo ? '<span class="pig">猪</span>' : ''}</td>`).join('')
+      + CARDS.map((k, ci) => { const p = h.took[k]; return `<td class="cc${ci ? '' : ' grp'}">${p == null ? '' : `<span${sold.has(k) ? ' class="x"' : ''} style="--c:var(--c${p});--k:var(--k${p})" title="${esc(g.players[p])}${sold.has(k) ? ', sold (卖)' : ''}">${esc(ab[p])}</span>`}</td>` }).join('')
+      + `<td class="grp sold">${EXPOSABLE.filter(k => sold.has(k)).map(k => SOLD_LABEL[k] + esc(soldBy(h, k, g))).join(', ')}</td>`
+      + `<td class="grp">${h.play ? h.play.cards.length / 4 : ''}</td></tr>`;
+  }).join('');
+  return head + '<tbody>' + body + '</tbody>';
+}
+
+function renderAll(g) {
+  const ms = list();
+  $('allm').closest('section').hidden = !ms.length;
+  $('csv-all-s').hidden = !real();
+  $('csv-all-s').textContent = dl || STANDALONE ? 'Download all matches' : 'Copy all matches';
+  $('allsub').hidden = !ms.length;
+  if (!ms.length) { $('allm').innerHTML = ''; return }
+  const names = new Map(); // lower-case name -> latest spelling, kept in order of first appearance
+  for (const m of ms.slice().reverse()) for (const n of m.players) names.set(n.toLowerCase(), n);
+  const cols = [...names];
+  const head = `<thead><tr><th scope="col" class="fc">Match</th><th scope="col">Games</th>${cols.map(([, n]) => `<th scope="col">${esc(n)}</th>`).join('')}<th scope="col">Result</th></tr></thead>`;
+  const body = ms.map(m => {
+    const c = GZ.calc(m), at = c.over !== null ? c.rows[c.over].run : c.tot, lo = Math.min(...at), cur = g && m.id === g.id;
+    const seat = new Map(m.players.map((n, p) => [n.toLowerCase(), p]));
+    return `<tr${cur ? ' class="cur"' : ''}><th scope="row" class="fc"><button type="button" class="mlink" data-m="${esc(m.id)}"${cur ? ' aria-current="true"' : ''}>${esc(when(m.at))}</button></th><td>${c.rows.length}</td>`
+      + cols.map(([k]) => { const p = seat.get(k); return `<td>${p === undefined || !c.rows.length ? '' : fmt(at[p]) + (c.over !== null && at[p] === lo ? '<span class="pig">猪</span>' : '')}</td>` }).join('')
+      + `<td class="sold">${c.over !== null ? 'Match over' : c.rows.length ? 'In progress' : 'Not started'}</td></tr>`;
+  }).join('');
+  $('allm').innerHTML = head + '<tbody>' + body + '</tbody>';
+}
+
+/* Line graph: one 2px line per seat, drawn at the figure's width; hover, tap or arrow keys read a game */
+let chart = null;
+function niceTicks(lo, hi) {
+  const raw = (hi - lo || 100) / 5, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+  const a = Math.floor(lo / step) * step;
+  let b = Math.ceil(hi / step) * step;
+  if (b === a) b = a + step;
+  const out = [];
+  for (let v = a; v <= b + step / 2; v += step) out.push(Math.round(v));
+  return out;
+}
+const measure = (() => { let cx = null; return (t, font) => { cx = cx || document.createElement('canvas').getContext('2d'); cx.font = font; return cx.measureText(t).width } })();
+function drawChart() {
+  const g = game(), fig = $('plot').parentElement, svg = $('svg'), w = fig.clientWidth;
+  if (view() !== 'sheet' || !w) return;
+  const c = g ? GZ.calc(g) : null, n = c ? c.rows.length : 0;
+  $('plot').hidden = !n;
+  $('legend').hidden = !n;
+  $('cempty').hidden = !!n;
+  if (!n) {
+    chart = null;
+    $('ccap').textContent = '';
+    $('cempty').textContent = g ? 'The graph starts after the first game.' : ready() ? 'No matches yet. Start one on the Enter games tab.' : '';
+    $('cempty').hidden = !$('cempty').textContent;
+    return;
+  }
+  const L = g.rules.loseAt;
+  const pts = g.players.map((_, p) => [0].concat(c.rows.map(r => r.run[p])));
+  let lo = Math.min(0, ...pts.flat()), hi = Math.max(0, ...pts.flat());
+  const showRef = L !== null && L < 0 && lo <= L / 2;
+  if (showRef) lo = Math.min(lo, L);
+  const ticks = niceTicks(lo, hi);
+  lo = ticks[0];
+  hi = ticks[ticks.length - 1];
+  const h = Math.round(Math.max(240, Math.min(380, w * 0.42))), mt = 12, mb = 30;
+  const ml = Math.max(...ticks.map(t => measure(fmt(t), '12px "Noto Sans", system-ui, sans-serif')), measure('Game', '12px "Noto Sans", system-ui, sans-serif')) + 14;
+  const Y = v => mt + (hi - v) / (hi - lo) * (h - mt - mb);
+  const labels = g.players.map((name, p) => `${name} ${fmt(pts[p][n])}`);
+  const ends = pts.map(a => Y(a[n])).sort((a, b) => a - b);
+  const lw = Math.max(...labels.map(t => measure(t, '700 13px "Noto Sans", "Noto Sans SC", system-ui, sans-serif')));
+  const named = ends.every((y, i) => !i || y - ends[i - 1] >= 16) && lw + 14 < w * 0.4;
+  const mr = named ? lw + 14 : 12, pw = w - ml - mr;
+  const X = i => ml + i / n * pw;
+  const step = n <= 12 ? 1 : Math.ceil(n / 10);
+  let s = '';
+  for (const t of ticks) s += `<line class="${t === 0 ? 'zero' : 'grid'}" x1="${ml}" x2="${w - mr}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${ml - 8}" y="${Y(t) + 4}" text-anchor="end">${fmt(t)}</text>`;
+  s += `<text x="${ml - 8}" y="${h - mb + 18}" text-anchor="end">Game</text>`;
+  for (let i = step; i <= n; i += step) s += `<text x="${X(i)}" y="${h - mb + 18}" text-anchor="middle">${i}</text>`;
+  if (showRef) s += `<line class="ref" x1="${ml}" x2="${w - mr}" y1="${Y(L)}" y2="${Y(L)}"/><text x="${ml + 6}" y="${Y(L) - 6}">Match ends at ${fmt(L)}</text>`;
+  pts.forEach((a, p) => { s += `<path class="ln" style="stroke:var(--c${p})" d="${a.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join('')}"/>` });
+  pts.forEach((a, p) => { s += `<circle class="dotm" r="4" cx="${X(n)}" cy="${Y(a[n])}" style="fill:var(--c${p})"/>` });
+  if (named) pts.forEach((a, p) => { s += `<text class="lab" x="${X(n) + 10}" y="${Y(a[n]) + 4}">${esc(labels[p])}</text>` });
+  s += `<g id="cross" style="display:none"><line class="cross" x1="0" x2="0" y1="${mt}" y2="${h - mb}"/>${pts.map((_, p) => `<circle class="dotm" id="cd${p}" r="4" cx="0" cy="0" style="fill:var(--c${p})"/>`).join('')}</g>`;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('width', w);
+  svg.setAttribute('height', h);
+  svg.innerHTML = s;
+  const keep = chart && chart.g.id === g.id && chart.i !== null ? Math.min(chart.i, n) : null;
+  chart = {g, c, n, pts, X, Y, ml, pw, i: keep};
+  $('ccap').textContent = `Each player’s running total after every game.${showRef ? ` The dashed line is ${fmt(L)}, where the match ends.` : L !== null ? ` The match ends at ${fmt(L)}.` : ''}`;
+  if (keep !== null && !$('tip').hidden) showAt(keep); else hideTip();
+}
+function showAt(i) {
+  if (!chart) return;
+  const s = chart;
+  s.i = i = Math.max(0, Math.min(s.n, i));
+  const x = s.X(i), cross = $('cross'), tip = $('tip');
+  cross.setAttribute('transform', `translate(${x.toFixed(1)},0)`);
+  cross.style.display = '';
+  s.pts.forEach((a, p) => $('cd' + p).setAttribute('cy', s.Y(a[i]).toFixed(1)));
+  const rows = s.g.players.map((name, p) => ({p, name, v: s.pts[p][i], d: i ? s.c.rows[i - 1].sc[p] : null})).sort((a, b) => b.v - a.v);
+  tip.innerHTML = `<span class="h">${i ? `After game ${i}` : 'Start of the match'}</span>` + rows.map(r => `<div class="r" style="--c:var(--c${r.p})"><i></i><b>${fmt(r.v)}</b><span>${esc(r.name)}${r.d === null ? '' : ` · ${fmt(r.d)} this game`}</span></div>`).join('');
+  tip.hidden = false;
+  const W = $('plot').clientWidth, tw = tip.offsetWidth;
+  tip.style.left = Math.max(0, x + 14 + tw > W ? x - 14 - tw : x + 14) + 'px';
+}
+function hideTip() {
+  $('tip').hidden = true;
+  const cr = $('cross');
+  if (cr) cr.style.display = 'none';
+}
+function pointAt(e) {
+  if (!chart) return;
+  const r = $('svg').getBoundingClientRect();
+  showAt(Math.round((e.clientX - r.left - chart.ml) / chart.pw * chart.n));
+}
+$('plot').addEventListener('pointermove', pointAt);
+$('plot').addEventListener('pointerdown', pointAt);
+$('plot').addEventListener('pointerleave', () => { if (document.activeElement !== $('plot')) hideTip() });
+$('plot').addEventListener('focus', () => { if (chart) showAt(chart.i === null ? chart.n : chart.i) });
+$('plot').addEventListener('blur', hideTip);
+$('plot').addEventListener('keydown', e => {
+  if (!chart) return;
+  if (e.key === 'Escape') return hideTip();
+  const i = chart.i === null ? chart.n : chart.i;
+  const j = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: chart.n}[e.key];
+  if (j === undefined) return;
+  e.preventDefault();
+  showAt(j);
+});
+const chartRO = new ResizeObserver(() => drawChart());
+chartRO.observe($('plot').parentElement);
+
+function renderGames(g) {
+  const items = real() ? list() : [];
+  $('glist').closest('section').hidden = !items.length;
+  $('csv-all').hidden = !items.length;
+  $('csv-all').textContent = dl || STANDALONE ? 'Download all matches' : 'Copy all matches';
+  $('gsub').textContent = !ready() ? '' : !items.length ? 'No matches yet.'
+    : S.mode === 'local' ? 'This view can’t save, so matches here last only until you leave the page.'
+    : S.mode === 'manual' ? `Save CSV keeps every match in one file. Open it here next time.`
+    : S.mode === 'file' ? `Every game is saved to ${FILE} as soon as you enter it. Tap a match to open it.`
+    : 'Every game is saved as soon as you enter it. Tap a match to open it.';
+  $('glist').innerHTML = items.map(x => {
+    const c = GZ.calc(x), n = x.hands.length;
+    let res = 'no games yet';
+    if (n) {
+      const at = c.over !== null ? c.rows[c.over].run : c.tot, lo = Math.min(...at), hi = Math.max(...at);
+      res = `${n} game${n === 1 ? '' : 's'} · ` + (c.over !== null
+        ? `${x.players.filter((_, p) => at[p] === lo).join(' and ')} reached ${fmt(lo)} (猪)`
+        : `${x.players.filter((_, p) => at[p] === hi).join(' and ')} leading on ${fmt(hi)}`);
+    }
+    const cur = g && x.id === g.id;
+    return `<li><button type="button" class="gi" data-g="${esc(x.id)}"${cur ? ' aria-current="true"' : ''}><span class="gd">${esc(when(x.at))}</span><span class="gp">${esc(x.players.join(', '))}</span><span class="gr">${esc(res)}</span></button></li>`;
+  }).join('');
+}
+
+function renderTop(g) {
+  const sel = $('game'), items = ready() ? list() : [];
+  const h = items.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join('');
+  if (h !== selHTML) { sel.innerHTML = h; selHTML = h }
+  if (g) sel.value = g.id;
+  sel.disabled = items.length < 2;
+  sel.hidden = !items.length;
+  $('new').hidden = !ready() || S.ro;
+  let t = 'Saved', cls = '';
+  if (S.mode === 'wait') t = S.slow ? 'Still connecting…' : 'Loading…';
+  else if (S.mode === 'pick' || S.mode === 'reconnect') { t = 'No folder chosen'; cls = 'warn' }
+  else if (S.mode === 'local') { t = 'Not saving'; cls = 'warn' }
+  else if (S.mode === 'manual') { t = S.unsaved ? 'Unsaved changes' : ''; cls = 'warn' }
+  else if (S.err) { t = 'Not saved'; cls = 'warn' }
+  else if (S.pending) t = 'Saving…';
+  else if (S.ro) t = 'View only';
+  else if (S.mode === 'file') t = `Saved to ${FILE}`;
+  else if (!S.confirmed) t = 'Syncing…';
+  $('status').textContent = t;
+  $('status').className = cls;
+}
+
+function renderNote(g) {
+  const n = [], btn = (act, text, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}">${text}</button>`;
+  if (S.mode === 'wait') n.push(['', S.slow ? 'Can’t reach your saved matches yet. This page keeps trying, so check your connection.' : 'Loading your matches…']);
+  if (S.mode === 'pick') n.push(['gold', `<span><b>Choose where to save.</b> Pick the folder this tracker file is in. Every game is then saved to ${FILE} in that folder.</span>` + btn('pick', 'Choose folder', 'ink')]);
+  if (S.mode === 'reconnect') n.push(['gold', `<span><b>Reconnect to your data.</b> Your browser needs your OK again to use ${FILE} in “${esc(S.dirName)}”.</span>` + btn('reconnect', 'Reconnect', 'ink') + btn('pick', 'Choose another folder')]);
+  if (S.mode === 'manual') n.push([S.unsaved ? 'gold' : '', `<span>This browser can’t save next to the tracker. Open your ${FILE} to carry on, and use Save CSV before you close the page. Chrome and Edge save it for you.</span>` + btn('open', 'Open CSV', S.unsaved ? '' : 'ink') + btn('save', 'Save CSV', S.unsaved ? 'ink' : '')]);
+  if (S.mode === 'file' && !S.here) n.push(['', `<span>Saving to ${FILE} in “${esc(S.dirName)}”, which isn’t the folder this tracker file is in.</span>` + btn('pick', 'Choose another folder')]);
+  if (S.mode === 'local') n.push(['', 'This view can’t save. Open the page on claude.ai while signed in to keep your matches.' + (S.dead ? ` (${esc(S.dead)})` : '')]);
+  else if (S.dead) n.push(['', `Live updates stopped (${esc(S.dead)}). Reopen the page to reconnect.`]);
+  if (S.err) n.push(['', `<span>${esc(S.err)}</span>` + (S.mode === 'file' ? btn('retry', 'Try again') : '') + btn('dismiss', 'OK')]);
+  if (ready() && !real() && !S.ro) n.push(['gold', '<span><b>No matches yet.</b> Enter the four players to start.</span>' + btn('new', 'Start a match', 'ink')]);
+  if (g && S.ro) n.push(['', 'View only: you can follow the scores, but you can’t add or change games.']);
+  if (g) {
+    const c = GZ.calc(g);
+    if (c.over !== null) {
+      const run = c.rows[c.over].run, lo = Math.min(...run), hi = Math.max(...run);
+      const pigs = g.players.filter((_, p) => run[p] === lo), tops = g.players.filter((_, p) => run[p] === hi);
+      n.push(['gold', `<span><b>Match over.</b> ${esc(pigs.join(' and '))} reached ${fmt(lo)} in game ${c.over + 1} and ${pigs.length > 1 ? 'are' : 'is'} the 猪. ${esc(tops.join(' and '))} finished on top with ${fmt(hi)}.</span>` + (!S.ro ? '<button type="button" class="btn ink" data-act="next">Start the next match</button>' : '')]);
+    }
+  }
+  $('note').innerHTML = n.map(([c, h]) => `<div class="note ${c}">${h}</div>`).join('');
+}
+
+function renderBoard(g) {
+  const el = $('board');
+  el.hidden = !g;
+  if (!g) { el.innerHTML = ''; return }
+  const c = GZ.calc(g), last = c.rows[c.rows.length - 1], hi = Math.max(...c.tot), L = g.rules.loseAt;
+  el.innerHTML = g.players.map((name, p) => {
+    const t = c.tot[p], f = L !== null && L < 0 ? Math.max(0, Math.min(1, t / L)) : 0;
+    return `<div class="pl${c.rows.length && t === hi ? ' lead' : ''}" style="--c:var(--c${p})">
+      <span class="nm"><i class="dot"></i><span>${esc(name)}</span></span>
+      <b class="tot">${fmt(t)}</b>
+      <span class="dl">${last ? 'last game ' + fmt(last.sc[p]) : 'no games yet'}</span>
+      ${L !== null && L < 0 ? `<span class="meter" title="${Math.round(f * 100)}% of the way to ${fmt(L)}"><i style="width:${(f * 100).toFixed(1)}%"></i></span>` : ''}
+    </div>`;
+  }).join('');
+}
+
+const cardName = k => { const sp = SPECIALS.find(c => c.k === k); return sp ? `${sp.r}${sp.s} ${sp.en.toLowerCase()} ${sp.zh}` : `${k.slice(0, -1)} of hearts` };
+function valText(k, R, ex) {
+  if (k === 'QS') return fmt(R.pig * (ex.has('QS') ? 2 : 1));
+  if (k === 'JD') return fmt(R.sheep * (ex.has('JD') ? 2 : 1));
+  if (k === '10C') return '×' + (ex.has('10C') ? 4 : 2);
+  return fmt(R.hearts[RANKS.indexOf(k.slice(0, -1))] * (ex.has('AH') ? 2 : 1));
+}
+
+/* ---------- the game being entered ---------- */
+const SYM = {S: '♠', H: '♥', C: '♣', D: '♦'}, SUIT_EN = {S: 'spades', H: 'hearts', C: 'clubs', D: 'diamonds'};
+const ZH = {QS: '猪', JD: '羊', '10C': '变'}, RANK_EN = {A: 'ace', K: 'king', Q: 'queen', J: 'jack'};
+const SELL_NAME = {QS: 'the pig 猪 Q♠', JD: 'the sheep 羊 J♦', '10C': 'the transformer 变压器 10♣', AH: 'the hearts 红桃'};
+const cardTxt = k => k.slice(0, -1) + SYM[k.slice(-1)] + '\uFE0E';
+const cardLong = k => `${RANK_EN[k.slice(0, -1)] || k.slice(0, -1)} of ${SUIT_EN[k.slice(-1)]}${ZH[k] ? ` (${{QS: 'pig', JD: 'sheep', '10C': 'transformer'}[k]})` : ''}`;
+const isRed = k => /[HD]$/.test(k);
+const miniCard = k => `<span class="mc${isRed(k) ? ' red' : ''}">${k.slice(0, -1)}<i>${SYM[k.slice(-1)]}&#xFE0E;</i>${ZH[k] ? `<small>${ZH[k]}</small>` : ''}</span>`;
+const rText = n => n === 1 ? 'Round 1' : `Rounds 1–${n}`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// Scoring cards a seat has won so far, short: "猪 变 ♥A K 7"
+function takenText(took, p) {
+  const sp = SPECIALS.filter(c => took[c.k] === p).map(c => ZH[c.k]), hs = RANKS.filter(r => took[r + 'H'] === p);
+  return [...sp, hs.length === 13 ? '全红' : hs.length ? '♥\uFE0E' + hs.join(' ') : ''].filter(Boolean).join(' ');
+}
+// Screen-only state: the 卖 card asking who sold it, a card tapped before anyone leads, the card picked
+// to be changed, a rank typed on the keyboard, a one-off message, and a round-list card to flash.
+let xpick = null, pendFirst = null, fixAt = null, typed = '', pmsg = '', hitAt = null, logHTML = '';
+const resetUI = () => { xpick = pendFirst = fixAt = hitAt = null; typed = pmsg = '' };
+
+function renderEntry(g) {
+  const box = $('entry'), on = canWrite(g) && view() === 'play';
+  box.hidden = !on;
+  if (!on) { wake(false); return }
+  const d = draft(g), R = g.rules, editing = d.edit ? g.hands.find(h => h.id === d.edit) : null;
+  if (d.edit && !editing) { drafts[g.id] = d.stash || blank(g); return renderEntry(g) }
+  const no = editing ? g.hands.indexOf(editing) + 1 : g.hands.length + 1, play = d.mode === 'play';
+  const key = g.id + '\n' + g.players.join('\n');
+  if (built !== key) {
+    built = key;
+    resetUI();
+    $('brush').innerHTML = g.players.map((name, p) => `<button type="button" class="seat" data-p="${p}" style="--c:var(--c${p})"><i class="dot"></i><span>${esc(name)}</span><span class="s"></span></button>`).join('');
+    $('xseats').innerHTML = g.players.map((name, p) => `<button type="button" class="seat" data-xp="${p}" style="--c:var(--c${p})"><i class="dot"></i><span>${esc(name)}</span></button>`).join('');
+  }
+  $('emode').querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === d.mode));
+  $('brush').hidden = $('specials').hidden = $('hearts').hidden = play;
+  $('pmode').hidden = !play;
+  $('sumnote').hidden = true;
+  // 卖: tap a card, then who sold it
+  const ex = GZ.soldSet(d, R);
+  $('expose').hidden = !R.expose;
+  if (!R.expose) xpick = null;
+  $('expose').querySelectorAll('[data-x]').forEach(b => {
+    const k = b.dataset.x, by = d.by ? d.by[k] : undefined;
+    b.setAttribute('aria-pressed', ex.has(k));
+    b.setAttribute('aria-expanded', xpick === k);
+    b.querySelector('.xb').textContent = ex.has(k) && by !== undefined ? g.players[by] : '';
+  });
+  $('xpick').hidden = !xpick;
+  if (xpick) {
+    $('xq').textContent = `Who sold ${SELL_NAME[xpick]}?`;
+    $('xseats').querySelectorAll('[data-xp]').forEach(b => b.setAttribute('aria-pressed', ex.has(xpick) && d.by[xpick] === +b.dataset.xp));
+    $('xnone').hidden = !ex.has(xpick);
+  }
+  $('etitle').textContent = editing ? `Fixing game ${no}` : `Game ${no}`;
+  $('save').textContent = editing ? 'Save changes' : `Save game ${no}`;
+  $('cancel').hidden = !editing;
+  $('delh').hidden = !editing;
+  $('clear').hidden = !!editing || (!Object.keys(d.took).length && d.play.lead === null && !d.shown.length);
+  $('rest').hidden = true;
+  if (play) return renderPlay(g, d, editing);
+  wake(false);
+  const sc = GZ.handScores(d, R), cnt = [0, 0, 0, 0];
+  CARDS.forEach(k => { if (d.took[k] != null) cnt[d.took[k]]++ });
+  box.querySelectorAll('#brush [data-p]').forEach(b => {
+    const p = +b.dataset.p;
+    b.setAttribute('aria-pressed', p === brush);
+    b.querySelector('.s').textContent = cnt[p] ? `${cnt[p]} card${cnt[p] > 1 ? 's' : ''} · ${fmt(sc[p])}` : '';
+  });
+  box.querySelectorAll('.card').forEach(b => {
+    const k = b.dataset.k, p = d.took[k];
+    if (p == null) { b.style.removeProperty('--c'); b.style.removeProperty('--k') }
+    else { b.style.setProperty('--c', `var(--c${p})`); b.style.setProperty('--k', `var(--k${p})`) }
+    b.classList.toggle('on', p != null);
+    b.classList.toggle('ex', ex.has(k));
+    b.querySelector('.who').textContent = p == null ? '' : g.players[p];
+    b.querySelector('.val').textContent = valText(k, R, ex);
+    b.setAttribute('aria-label', `${cardName(k)}, ${p == null ? 'not placed' : 'taken by ' + g.players[p]}${ex.has(k) ? ', sold' : ''}`);
+  });
+  const who = g.players[brush];
+  const left = CARDS.filter(k => d.took[k] == null).length;
+  $('ehint').textContent = editing ? `Tap a card to move it to ${who}.` : `After the last round, tap every scoring card in ${who}’s pile.`;
+  $('left').textContent = left ? `${left} of 16 cards left` : 'All 16 cards placed';
+  $('rest').hidden = !left || left === 16;
+  $('rest').textContent = left === 1 ? `Give the last card to ${who}` : `Give the other ${left} to ${who}`;
+  $('save').disabled = left > 0;
+  // rounds entered before switching to the summary stay with the game while they agree with it
+  const w = GZ.normPlay(d.play, true), nr = w ? w.cards.length / 4 : 0;
+  $('sumnote').hidden = !nr;
+  if (nr) $('sumnote').textContent = GZ.fits(w, d.took)
+    ? `${rText(nr)}, entered round by round, ${nr === 1 ? 'is' : 'are'} saved with this game too.`
+    : `${rText(nr)}, entered round by round, no longer match${nr === 1 ? 'es' : ''} these cards, so ${nr === 1 ? 'it' : 'they'} won’t be saved.`;
+}
+
+const seatAt = (rp, j) => (rp.next + rp.dir * j + 8) % 4;
+const order = (names, from, dir) => [0, 1, 2, 3].map(j => names[(from + dir * j + 8) % 4]).join(' → ');
+function renderPlay(g, d, editing) {
+  const R = g.rules, P = d.play, rp = GZ.replay(P), n = rp.n, names = g.players;
+  const sc = GZ.handScores({took: rp.took, shown: d.shown}, R);
+  if (fixAt !== null && fixAt >= n) fixAt = null;
+  if (n) pendFirst = null;
+  if (!n || n >= 52) wake(false);
+  // The table shows the round being played, or the one just finished until the next card goes down.
+  const ri = n ? Math.ceil(n / 4) - 1 : 0, r = rp.rounds[ri], whole = !!r && r.plays.length === 4, done = n >= 52;
+  const choosing = !n, ese = s => esc(s);
+  $('ehint').textContent = editing ? 'Tap any card under All rounds so far to change it, or carry on entering rounds.' : 'Tap each card as it’s played. Whose turn it is and who wins each round are worked out for you.';
+  let title, sub = '';
+  if (choosing) {
+    title = P.lead === null ? (pendFirst ? `Who led ${cardTxt(pendFirst)}?` : 'Who leads round 1?') : `Round 1 · ${names[P.lead]} leads`;
+    sub = `${P.lead === null ? 'Tap their name. ' : ''}Turns go ${ese(order(names, P.lead === null ? 0 : P.lead, P.dir))} <button type="button" class="btn quiet" data-dir>Reverse</button>`;
+  } else if (whole) {
+    title = `Round ${ri + 1} · ${names[r.win]} takes it`;
+    sub = done ? 'All 13 rounds played.' : ese(`${names[r.win]} leads round ${ri + 2}.`);
+  } else title = `Round ${ri + 1} · ${names[rp.next]}’s turn`;
+  $('ptitle').textContent = title;
+  $('psub').innerHTML = sub;
+  $('ptyped').hidden = !typed;
+  $('ptyped').textContent = typed + ' …';
+  $('psave').hidden = !rp.scored;
+  $('psave').textContent = $('save').textContent;
+  const last = n ? rp.rounds[Math.ceil(n / 4) - 1].plays.slice(-1)[0] : null;
+  $('undo').hidden = P.lead === null && !pendFirst;
+  $('undo').title = pendFirst ? `Put ${cardTxt(pendFirst)} back` : last ? `Take back ${names[last.p]}’s ${cardTxt(last.c)}` : 'Choose who leads again';
+
+  $('tbl').innerHTML = names.map((name, p) => {
+    const x = r ? r.plays.find(y => y.p === p) : null, win = whole && p === r.win;
+    const cur = !done && (whole ? win : p === rp.next);
+    const tag = choosing ? (P.lead === p ? 'Leads' : '') : win ? (done ? 'Takes it' : 'Takes it · leads next') : !whole && p === rp.next ? 'Their turn' : r && r.lead === p ? 'Led' : '';
+    const taken = takenText(rp.took, p);
+    const body = `<span class="sn"><i class="dot"></i><span>${esc(name)}</span></span>${x ? miniCard(x.c) : '<span class="mc empty"></span>'}<span class="tag">${tag}</span><span class="gs"><b>${fmt(sc[p])}</b>${taken ? `<span>${taken}</span>` : ''}</span>`;
+    const cls = `slot${cur ? ' cur' : ''}${win ? ' win' : ''}`;
+    return choosing
+      ? `<button type="button" class="${cls}" data-lead="${p}" aria-pressed="${P.lead === p}" aria-label="${esc(name)} leads round 1" style="--c:var(--c${p})">${body}</button>`
+      : `<div class="${cls}" style="--c:var(--c${p})">${body}</div>`;
+  }).join('');
+
+  // the 52 cards: played ones fade and keep a bar in the colour of whoever played them
+  const by = {};
+  rp.rounds.forEach(rr => rr.plays.forEach(x => { by[x.c] = x }));
+  const led = !whole && r ? r.plays[0].c.slice(-1) : null;
+  const ledOn = led && !(rp.next !== null && rp.out[rp.next][led] !== undefined); // not when they've shown they have none
+  $('deck').querySelectorAll('.drow').forEach(row => row.classList.toggle('led', !!ledOn && row.dataset.s === led));
+  $('deck').querySelectorAll('.dk').forEach(b => {
+    const k = b.dataset.dk, x = by[k];
+    b.classList.toggle('pl', !!x);
+    if (x) b.style.setProperty('--c', `var(--c${x.p})`); else b.style.removeProperty('--c');
+    b.classList.toggle('pend', pendFirst === k || (fixAt !== null && P.cards[fixAt] === k));
+    b.setAttribute('aria-label', cardLong(k) + (x ? `, played by ${names[x.p]} in round ${Math.floor(x.i / 4) + 1}` : ''));
+  });
+
+  const notes = [];
+  if (fixAt !== null) {
+    const x = rp.rounds[Math.floor(fixAt / 4)].plays[fixAt % 4];
+    notes.push(['gold', `<b>Changing round ${Math.floor(fixAt / 4) + 1}: ${esc(names[x.p])}’s ${cardTxt(x.c)}.</b> Tap the card ${esc(names[x.p])} really played. Tapping a card played elsewhere swaps the two.<button type="button" class="btn" data-fixno>Cancel</button>`]);
+  }
+  if (pmsg) notes.push(['', esc(pmsg)]);
+  const slip = rp.slips[0];
+  if (slip) notes.push(['', esc(`Check round ${Math.floor(slip.i / 4) + 1}: ${names[slip.p]} played ${cardTxt(P.cards[slip.i])} there, but couldn’t follow ${SUIT_EN[slip.s]} in round ${slip.r + 1}. One of the two may be a slip.`)]);
+  const fill = GZ.lastRound(P);
+  if (fill) notes.push(['', `There’s only one way the last cards can go.<button type="button" class="btn" data-fill>${esc(fill.map((c, j) => `${names[seatAt(rp, j)]} ${cardTxt(c)}`).join(', '))}</button>`]);
+  if (rp.scored && !done) notes.push(['', 'Every scoring card is taken, so the rest of this game can’t change the score. Save now, or keep entering rounds.']);
+  $('pnotes').innerHTML = notes.map(([c, h]) => `<p class="pnote ${c}">${h}</p>`).join('');
+
+  // every round so far, a column per player; tap a card to change it
+  $('rlogbox').hidden = !n;
+  $('rlogsum').textContent = `All rounds so far (${rp.rounds.length})`;
+  const set = `<label>Round 1 led by <select id="rlead">${names.map((nm, p) => `<option value="${p}"${P.lead === p ? ' selected' : ''}>${esc(nm)}</option>`).join('')}</select></label>`
+    + `<label>Turns go <select id="rdir">${[1, -1].map(v => `<option value="${v}"${P.dir === v ? ' selected' : ''}>${esc(order(names, 0, v))}</option>`).join('')}</select></label>`;
+  if (set !== logHTML) { logHTML = set; $('rlogset').innerHTML = set }
+  const slips = new Set(rp.slips.flatMap(s => [s.i]));
+  $('rlog').innerHTML = `<thead><tr><th scope="col">Round</th>${names.map((nm, p) => `<th scope="col"><i class="dot" style="--c:var(--c${p})"></i>${esc(nm)}</th>`).join('')}</tr></thead><tbody>`
+    + rp.rounds.map(rr => `<tr><th scope="row">${rr.n + 1}</th>${[0, 1, 2, 3].map(p => {
+      const x = rr.plays.find(y => y.p === p);
+      if (!x) return '<td></td>';
+      const w = rr.win === p, ld = rr.lead === p;
+      return `<td><button type="button" class="lc${w ? ' w' : ''}${isRed(x.c) ? ' red' : ''}${slips.has(x.i) ? ' slip' : ''}${hitAt === x.i ? ' hit' : ''}" data-i="${x.i}" aria-pressed="${fixAt === x.i}" aria-label="Round ${rr.n + 1}, ${esc(names[p])}: ${cardLong(x.c)}${ld ? ', led' : ''}${w ? ', won the round' : ''}">${ld ? '<span class="ld" aria-hidden="true">▶</span>' : ''}${cardTxt(x.c)}${ZH[x.c] ? `<small>${ZH[x.c]}</small>` : ''}</button></td>`;
+    }).join('')}</tr>`).join('') + '</tbody>';
+  hitAt = null;
+
+  const out = CARDS.filter(k => rp.took[k] === undefined).length;
+  $('left').textContent = done ? 'All 13 rounds played' : rp.scored ? 'Every scoring card is taken' : `${out} of 16 scoring cards still to be won`;
+  $('save').disabled = !rp.scored;
+}
+
+// "sold by Bo" for a sold card whose seller was recorded
+const soldBy = (h, k, g) => h.by && h.by[k] !== undefined ? ' by ' + g.players[h.by[k]] : '';
+function cellCards(h, p, g) {
+  const ex = GZ.soldSet(h, g.rules), out = [];
+  const sold = k => ex.has(k) ? esc(', sold (卖)' + soldBy(h, k, g)) : '';
+  const chip = (k, cls, txt, title) => { if (h.took[k] === p) out.push(`<span class="ch ${cls}${ex.has(k) ? ' x' : ''}" title="${title}${sold(k)}">${txt}</span>`) };
+  chip('QS', 'pig', '猪', 'Pig Q♠');
+  chip('JD', 'sheep', '羊', 'Sheep J♦');
+  chip('10C', 'tf', '变', 'Transformer 10♣');
+  const hs = RANKS.filter(r => h.took[r + 'H'] === p);
+  if (hs.length === 13) out.push(`<span class="ch all${ex.has('AH') ? ' x' : ''}" title="All 13 hearts${sold('AH')}">全红</span>`);
+  else if (hs.length) out.push(`<span class="hs" title="Hearts${sold('AH')}">♥&#xFE0E;${hs.map(r => r === 'A' && ex.has('AH') ? '<span class="x">A</span>' : r).join(' ')}</span>`);
+  return out.join('');
+}
+
+function renderHist(g) {
+  const t = $('hist');
+  t.closest('section').hidden = !g;
+  if (!g) { t.innerHTML = ''; $('csv-game').hidden = true; $('hsub').textContent = ''; return }
+  const c = GZ.calc(g), w = canWrite(g), editing = draft(g).edit;
+  $('csv-game').hidden = !c.rows.length;
+  $('csv-game').textContent = dl || STANDALONE ? 'Download CSV' : 'Copy CSV';
+  $('hsub').textContent = c.rows.length ? (w ? 'Newest first. Tap a game’s number to fix it.' : 'Newest first.') : '';
+  const head = `<thead><tr><th scope="col">#</th>${g.players.map((name, p) => `<th scope="col"><i class="dot" style="--c:var(--c${p})"></i>${esc(name)}</th>`).join('')}</tr></thead>`;
+  if (!c.rows.length) { t.innerHTML = head + '<tbody><tr><td class="empty" colspan="5">No games yet. Enter each one above once its last round is played.</td></tr></tbody>'; return }
+  const body = c.rows.slice().reverse().map(({h, i, sc, run}) => `<tr${h.id === editing ? ' class="ed"' : ''}>
+    <th scope="row">${w ? `<button type="button" class="hn" data-edit="${esc(h.id)}" aria-label="Fix game ${i + 1}">${i + 1}</button>` : `<span class="hn plain">${i + 1}</span>`}${h.play ? `<span class="rb" title="Entered round by round">${plural(h.play.cards.length / 4, 'round')}</span>` : ''}</th>
+    ${g.players.map((_, p) => `<td><b>${fmt(sc[p])}</b> <span class="run" title="Running total">= ${fmt(run[p])}</span><span class="tk">${cellCards(h, p, g)}</span></td>`).join('')}
+  </tr>`).join('');
+  t.innerHTML = head + '<tbody>' + body + '</tbody>';
+}
+
+const CATS = [
+  {k: 'pig', zh: '猪', en: 'Pig', card: 'Q♠'},
+  {k: 'sheep', zh: '羊', en: 'Sheep', card: 'J♦', red: 1},
+  {k: 'tf', zh: '变压器', en: 'Transformer', card: '10♣'},
+  {k: 'full', zh: '全红', en: 'All 13 hearts', card: '', red: 1}
+];
+function renderStats(g) {
+  $('bars').closest('section').hidden = !g;
+  const all = statsAll && real();
+  $('s-game').setAttribute('aria-pressed', !all);
+  $('s-all').setAttribute('aria-pressed', all);
+  $('s-all').disabled = !real();
+  const gs = !g ? [] : all ? list().reverse() : [g];
+  const st = GZ.tally(gs), hands = gs.reduce((a, x) => a + x.hands.length, 0);
+  if (!st.length) {
+    $('ssub').textContent = g ? 'Counts appear after the first game.' : '';
+    $('bars').innerHTML = $('heat').innerHTML = $('ptab').innerHTML = '';
+    $('more').hidden = true;
+    return;
+  }
+  $('more').hidden = false;
+  const played = gs.filter(x => x.hands.length).length;
+  $('ssub').textContent = all ? `${played} match${played === 1 ? '' : 'es'}, ${hands} games. Bars count the games each player took the card in.` : `${hands} game${hands === 1 ? '' : 's'} this match. Bars count the games each player took the card in.`;
+  $('bars').innerHTML = CATS.filter(c => c.k !== 'full' || st.some(s => s.full)).map(c => {
+    const rows = st.slice().sort((a, b) => b[c.k] - a[c.k]), max = Math.max(1, ...rows.map(s => s[c.k]));
+    return `<div class="bc${c.red ? ' red' : ''}"><h3><span class="zh">${c.zh}</span>${c.en}${c.card ? ` <small>${c.card}&#xFE0E;</small>` : ''}</h3>${rows.map(s => `<div class="br"><span class="nm">${esc(s.name)}</span><span class="bt"><i style="width:${(s[c.k] / max * 100).toFixed(1)}%"></i></span><b>${s[c.k]}</b></div>`).join('')}</div>`;
+  }).join('');
+  const mx = Math.max(1, ...st.flatMap(s => s.hearts));
+  $('heat').innerHTML = `<thead><tr><th scope="col">Player</th>${RANKS.map(r => `<th scope="col">${r}</th>`).join('')}<th scope="col">All</th></tr></thead><tbody>${st.map(s => `<tr><th scope="row">${esc(s.name)}</th>${s.hearts.map(v => { const a = v / mx; return `<td style="background:rgba(204,22,33,${(a * 0.85).toFixed(2)})${a > 0.5 ? ';color:#fff' : ''}">${v || ''}</td>` }).join('')}<td><b>${s.hearts.reduce((x, y) => x + y, 0)}</b></td></tr>`).join('')}</tbody>`;
+  $('ptab').innerHTML = `<thead><tr><th scope="col">Player</th>${all ? '<th scope="col">Matches</th><th scope="col">Lost (猪)</th>' : ''}<th scope="col">Games</th><th scope="col">Avg a game</th><th scope="col">Best game</th><th scope="col">Worst game</th>${all ? '<th scope="col">All points</th>' : ''}</tr></thead><tbody>${st.map(s => `<tr><th scope="row">${esc(s.name)}</th>${all ? `<td>${s.games}</td><td>${s.lost}</td>` : ''}<td>${s.hands}</td><td>${fmt(Math.round(s.pts / s.hands))}</td><td>${fmt(s.best)}</td><td>${fmt(s.worst)}</td>${all ? `<td>${fmt(s.pts)}</td>` : ''}</tr>`).join('')}</tbody>`;
+  renderSelling(gs, st);
+}
+
+// Did selling pay off for the seller? A sold pig should land on someone else; a sold sheep should stay with the seller.
+function renderSelling(gs, st) {
+  let unknown = 0;
+  gs.forEach(m => m.hands.forEach(h => GZ.soldSet(h, m.rules).forEach(k => { if (!h.by || h.by[k] === undefined) unknown++ })));
+  const sellers = st.filter(s => s.sold);
+  const of = (n, d) => d ? `${n} of ${d}` : '';
+  const avg = (p, n) => n ? fmt(Math.round(p / n)) : '';
+  $('sellsub').textContent = (sellers.length
+    ? 'A sold pig that lands on someone else, or a sold sheep the seller keeps, is a sale that worked. The last two columns compare the seller’s game scores with and without selling.'
+    : 'Nothing with a seller yet. To record a sale, pick the player who sold, then tap the card in the 卖 row.')
+    + (unknown ? ` ${unknown} sale${unknown === 1 ? '' : 's'} from before sellers were recorded ${unknown === 1 ? 'isn’t' : 'aren’t'} counted.` : '');
+  $('selltab').innerHTML = !sellers.length ? '' : `<thead><tr><th scope="col">Player</th><th scope="col">Cards sold</th><th scope="col">猪 Pig: went to someone else</th><th scope="col">羊 Sheep: kept</th><th scope="col">变压器: went to someone else</th><th scope="col">红桃 Hearts sold</th><th scope="col">Avg game when selling</th><th scope="col">Avg game otherwise</th></tr></thead><tbody>${sellers.map(s => `<tr><th scope="row">${esc(s.name)}</th><td>${s.sold}</td><td>${of(s.pigAway, s.pigSold)}</td><td>${of(s.sheepKept, s.sheepSold)}</td><td>${of(s.tfAway, s.tfSold)}</td><td>${s.heartsSold || ''}</td><td>${avg(s.sellPts, s.sellGames)}</td><td>${avg(s.pts - s.sellPts, s.hands - s.sellGames)}</td></tr>`).join('')}</tbody>`;
+}
+
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+function summary(R) {
+  const base = R.pig === -100 && R.sheep === 100 && R.tfAlone === 50 && R.allHearts && R.pigAll === 'sweep';
+  const kind = base && same(R.hearts, PRESETS.standard) ? 'Standard scoring' : base && same(R.hearts, PRESETS.face) ? 'Face-value hearts' : 'Custom scoring';
+  return `${kind} · ${R.loseAt === null ? 'no losing score' : 'match ends at ' + fmt(R.loseAt)} · selling (卖) ${R.expose ? 'on' : 'off'}`;
+}
+function renderRules(g) {
+  const box = $('rulesbox');
+  box.hidden = box.closest('section').hidden = !g;
+  if (!g) return;
+  const R = g.rules, w = canWrite(g);
+  $('rsum').textContent = summary(R);
+  const set = (el, v) => { if (document.activeElement !== el) { if (el.type === 'checkbox') el.checked = v; else el.value = v } };
+  RANKS.forEach((_, i) => set($('hv' + i), R.hearts[i]));
+  set($('rpig'), R.pig); set($('rsheep'), R.sheep); set($('rtf'), R.tfAlone);
+  set($('rall'), R.allHearts); set($('rflip'), R.pigAll === 'plus'); set($('rexp'), R.expose);
+  set($('rlose'), R.loseAt === null ? '' : R.loseAt);
+  g.players.forEach((name, p) => set($('pn' + p), name));
+  box.querySelectorAll('.rgrid input, .rgrid button').forEach(el => { el.disabled = !w || (el.id === 'rflip' && !R.allHearts) });
+  const sweep = GZ.handScores({took: Object.fromEntries(CARDS.map(k => [k, 0])), shown: []}, R)[0];
+  $('rsweep').textContent = `With these values, one player taking all 16 cards scores ${fmt(sweep)}.`;
+  $('delg').hidden = !w;
+}
+
+/* ---------- actions ---------- */
+function touched() { saveDrafts(); renderEntry(game()) }
+let toastUndo = null;
+function toast(msg, undo) {
+  const t = $('toast');
+  toastUndo = undo || null;
+  t.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button type="button" data-undo>Undo</button>' : '');
+  t.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.classList.remove('on'); toastUndo = null }, undo ? 8000 : 2600);
+}
+$('toast').addEventListener('click', e => {
+  if (!e.target.closest('[data-undo]') || !toastUndo) return;
+  const u = toastUndo;
+  toastUndo = null;
+  $('toast').classList.remove('on');
+  u();
+});
+
+$('entry').addEventListener('click', e => {
+  const g = game();
+  if (!canWrite(g)) return;
+  const d = draft(g), t = e.target;
+  let b;
+  if ((b = t.closest('[data-mode]'))) return setMode(g, d, b.dataset.mode);
+  if ((b = t.closest('[data-x]'))) { xpick = xpick === b.dataset.x ? null : b.dataset.x; return renderEntry(g) }
+  if ((b = t.closest('[data-xp]'))) {
+    // the 卖 card asking who sold it: a player marks it sold by them, Not sold takes the sale back
+    const k = xpick;
+    xpick = null;
+    if (!k) return renderEntry(g);
+    if (b.dataset.xp === 'none') { d.shown = d.shown.filter(x => x !== k); delete d.by[k] }
+    else { if (!d.shown.includes(k)) d.shown.push(k); d.by[k] = +b.dataset.xp }
+    return touched();
+  }
+  if (d.mode === 'play') return playClick(g, d, t);
+  const c = t.closest('.card'), s = t.closest('[data-p]');
+  if (c) { const k = c.dataset.k; if (d.took[k] === brush) delete d.took[k]; else d.took[k] = brush }
+  else if (s) brush = +s.dataset.p;
+  else return;
+  touched();
+});
+$('entry').addEventListener('change', e => {
+  const g = game();
+  if (!canWrite(g) || !e.target.matches('#rlead, #rdir')) return;
+  const P = draft(g).play;
+  if (e.target.id === 'rlead') P.lead = +e.target.value; else P.dir = +e.target.value === -1 ? -1 : 1;
+  fixAt = null;
+  touched();
+  toast('Every round is now worked out again from the new order.');
+});
+$('rlogbox').addEventListener('toggle', () => ls.set('gz.log', $('rlogbox').open));
+
+function setMode(g, d, m) {
+  if (d.mode === m) return;
+  ls.set('gz.entry', m);
+  resetUI();
+  const rp = GZ.replay(d.play);
+  d.mode = m;
+  if (m === 'sum') {
+    // whatever the recorded rounds decided goes into the summary; the rest is placed by hand
+    Object.assign(d.took, rp.took);
+    const nr = Math.floor(rp.n / 4), k = Object.keys(rp.took).length;
+    if (nr) toast(`${rText(nr)} carried over${k ? `: ${plural(k, 'scoring card')} placed` : ''}. Place the rest after the last round.`);
+  } else if (!rp.n && CARDS.some(k => d.took[k] != null)) toast('Round by round starts at round 1. The cards you placed are kept if you switch back.');
+  touched();
+}
+
+function playClick(g, d, t) {
+  const b = t.closest('[data-dk], [data-lead], [data-dir], [data-i], [data-fixno], [data-fill], #undo, #psave');
+  if (!b) return;
+  const P = d.play;
+  pmsg = '';
+  if (b.id === 'psave') return saveGame();
+  if (b.id === 'undo') return undo(g, d);
+  if (b.dataset.dk) return tapCard(g, d, b.dataset.dk);
+  if (b.dataset.lead !== undefined) return setLead(g, d, +b.dataset.lead);
+  if (b.dataset.dir !== undefined) { if (!P.cards.length) P.dir = -P.dir; return touched() }
+  if (b.dataset.fixno !== undefined) { fixAt = null; return renderEntry(g) }
+  if (b.dataset.fill !== undefined) { const f = GZ.lastRound(P); if (f) { P.cards.push(...f); wake(true) } return touched() }
+  if (b.dataset.i !== undefined) {
+    const i = +b.dataset.i;
+    fixAt = fixAt === i ? null : i;
+    pendFirst = null;
+    renderEntry(g);
+    // the cards to pick from are above the list
+    const r = $('deck').getBoundingClientRect();
+    if (fixAt !== null && (r.top < 0 || r.bottom > innerHeight)) $('ptitle').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'});
+  }
+}
+function setLead(g, d, p) {
+  const P = d.play;
+  if (P.cards.length) return;
+  P.lead = p;
+  if (pendFirst) { P.cards.push(pendFirst); pendFirst = null; wake(true) }
+  touched();
+}
+// A card tapped on the deck (or typed): normally the next card played.
+function tapCard(g, d, k) {
+  const P = d.play;
+  if (fixAt !== null) return fixCard(g, d, k);
+  const j = P.cards.indexOf(k);
+  if (j >= 0) {
+    // already played: say where, rather than change anything
+    const x = GZ.replay(P).rounds[Math.floor(j / 4)].plays[j % 4];
+    pmsg = `${g.players[x.p]} played ${cardTxt(k)} in round ${Math.floor(j / 4) + 1}. To change it, tap it under All rounds so far.`;
+    hitAt = j;
+    $('rlogbox').open = true;
+    return renderEntry(g);
+  }
+  if (P.lead === null) { pendFirst = pendFirst === k ? null : k; return renderEntry(g) }
+  if (P.cards.length >= 52) return;
+  P.cards.push(k);
+  if (P.cards.length === 51) P.cards.push(DECK.find(c => !P.cards.includes(c))); // the last card can only be one
+  wake(true);
+  touched();
+}
+// Change a card picked in the rounds list: to an unplayed card, or swap it with one played elsewhere.
+function fixCard(g, d, k) {
+  const P = d.play, i = fixAt, old = P.cards[i];
+  fixAt = null;
+  if (k === old) return renderEntry(g);
+  const before = GZ.replay(P), back = P.cards.slice(), j = P.cards.indexOf(k);
+  if (j >= 0) P.cards[j] = old;
+  P.cards[i] = k;
+  const after = GZ.replay(P), moved = after.rounds.some((r, x) => r.lead !== before.rounds[x].lead);
+  hitAt = i;
+  touched();
+  toast((j >= 0 ? `Swapped ${cardTxt(old)} (round ${Math.floor(i / 4) + 1}) and ${cardTxt(k)} (round ${Math.floor(j / 4) + 1})` : `Round ${Math.floor(i / 4) + 1}: ${cardTxt(old)} is now ${cardTxt(k)}`)
+    + (moved ? '. Later rounds now follow the new winner.' : ''), () => { draft(g).play.cards = back; touched() });
+}
+function undo(g, d) {
+  const P = d.play;
+  fixAt = null;
+  if (pendFirst) pendFirst = null;
+  else if (P.cards.length) { P.cards.pop(); if (P.cards.length === 51) P.cards.pop() } // the last card went down by itself
+  else if (P.lead !== null) P.lead = null;
+  else return;
+  touched();
+}
+
+// Keep the screen on while a game is being entered round by round (where the browser allows it).
+let wl = null;
+async function wake(on) {
+  try {
+    if (on && !wl && navigator.wakeLock && document.visibilityState === 'visible') {
+      wl = 'asking';
+      const s = await navigator.wakeLock.request('screen');
+      wl = s;
+      s.addEventListener('release', () => { if (wl === s) wl = null });
+    } else if (!on && wl && wl !== 'asking') { const s = wl; wl = null; await s.release() }
+  } catch { if (wl === 'asking') wl = null }
+}
+document.addEventListener('visibilitychange', () => {
+  const g = game();
+  if (document.visibilityState !== 'visible' || !g || $('entry').hidden) return;
+  const d = draft(g), n = d.play.cards.length;
+  if (d.mode === 'play' && n && n < 52) wake(true);
+});
+
+$('rest').onclick = () => { const d = draft(game()); CARDS.forEach(k => { if (d.took[k] == null) d.took[k] = brush }); touched() };
+$('clear').onclick = () => {
+  const g = game(), d = draft(g), back = JSON.parse(JSON.stringify({took: d.took, shown: d.shown, by: d.by, play: d.play}));
+  d.took = {}; d.shown = []; d.by = {}; d.play = {lead: null, dir: d.play.dir, cards: []};
+  resetUI();
+  touched();
+  toast('Cleared this game', () => { Object.assign(draft(g), back); touched() });
+};
+function saveGame() {
+  const g = game();
+  if (!canWrite(g)) return;
+  const d = draft(g), rp = GZ.replay(d.play), whole = GZ.normPlay(d.play, true);
+  let took, play;
+  if (d.mode === 'play') {
+    if (!rp.scored) return;
+    took = {...rp.took};
+    play = whole;
+  } else {
+    if (CARDS.some(k => d.took[k] == null)) return;
+    took = {...d.took};
+    play = whole && GZ.fits(whole, took) ? whole : null;
+  }
+  const old = d.edit ? g.hands.find(h => h.id === d.edit) : null, id = old ? old.id : newId('h');
+  const no = old ? g.hands.indexOf(old) + 1 : g.hands.length + 1;
+  const shown = [...GZ.soldSet(d, g.rules)];
+  const hand = {at: old ? old.at : Date.now(), took, shown, by: Object.fromEntries(shown.filter(k => d.by && Number.isInteger(d.by[k])).map(k => [k, d.by[k]])), play};
+  const keep = cleanDraft(d), next = blank(g);
+  next.play.dir = d.play.dir; // the next game is played the same way round
+  drafts[g.id] = old ? d.stash || next : next;
+  resetUI();
+  saveDrafts();
+  op({gid: g.id, kind: 'put', id, hand}, ref => ref.update({hands: {[id]: hand}}), () => { drafts[g.id] = keep; saveDrafts() });
+  toast(old ? `Game ${no} updated` : `Game ${no} saved`);
+}
+$('save').onclick = saveGame;
+$('cancel').onclick = () => { const g = game(); drafts[g.id] = draft(g).stash || blank(g); resetUI(); saveDrafts(); render() };
+$('delh').onclick = () => {
+  const g = game(), d = draft(g), h = g.hands.find(x => x.id === d.edit);
+  if (!h) return;
+  const no = g.hands.indexOf(h) + 1, back = {at: h.at, took: {...h.took}, shown: [...h.shown], by: {...h.by}, play: h.play ? {...h.play, cards: [...h.play.cards]} : null};
+  drafts[g.id] = d.stash || blank(g);
+  resetUI();
+  saveDrafts();
+  op({gid: g.id, kind: 'drop', id: h.id}, ref => ref.update({hands: {[h.id]: null}}));
+  toast(`Game ${no} deleted`, () => op({gid: g.id, kind: 'put', id: h.id, hand: back}, ref => ref.update({hands: {[h.id]: back}})));
+};
+// Open a saved game in the entry area to fix it (from the Games list or the score sheet). A game with
+// its rounds opens round by round; one placed as a summary (or rounds that stop short) as a summary.
+function openFix(id) {
+  const g = game();
+  if (!canWrite(g)) return;
+  const h = g.hands.find(x => x.id === id);
+  if (!h) return;
+  const d = draft(g), play = GZ.normPlay(h.play, false);
+  if (!h.play) play.dir = dirFor(g);
+  drafts[g.id] = {took: {...h.took}, shown: [...h.shown], by: {...h.by}, mode: h.play && GZ.replay(play).scored ? 'play' : 'sum', play, edit: h.id, stash: d.edit ? d.stash : d};
+  resetUI();
+  saveDrafts();
+  if (view() !== 'play') { location.hash = 'play'; showView() } else render();
+  $('entry').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'});
+}
+$('hist').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) openFix(b.dataset.edit) });
+$('sheet').addEventListener('click', e => { const b = e.target.closest('[data-fix]'); if (b) openFix(b.dataset.fix) });
+$('allm').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]');
+  if (!b) return;
+  S.cur = b.dataset.m;
+  ls.set('gz.game', S.cur);
+  render();
+  $('h-sheet').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'});
+});
+
+$('game').onchange = e => { S.cur = e.target.value; ls.set('gz.game', S.cur); render() };
+$('new').onclick = () => openNew();
+$('note').addEventListener('click', e => {
+  const a = e.target.closest('[data-act]');
+  if (!a) return;
+  if (a.dataset.act === 'dismiss') { S.err = ''; render() }
+  else if (a.dataset.act === 'pick') pickFolder();
+  else if (a.dataset.act === 'reconnect') reconnect();
+  else if (a.dataset.act === 'retry') { S.err = ''; saveFile() }
+  else if (a.dataset.act === 'open') $('openf').click();
+  else if (a.dataset.act === 'save') { saveBlob(GZ.csv(list().reverse()), FILE); S.unsaved = false; toast(`Saved ${FILE} to your downloads`); render() }
+  else if (a.dataset.act === 'new') openNew();
+  else if (a.dataset.act === 'next') { const g = game(); createGame(g.players.slice(), g.rules) }
+});
+
+function source() { return game() || list()[0] }
+function openNew() {
+  const src = source(), names = src ? src.players : [];
+  [0, 1, 2, 3].forEach(i => { $('n' + i).value = names[i] || ''; $('n' + i).placeholder = 'Player ' + (i + 1) });
+  $('known').innerHTML = [...new Set(list().flatMap(x => x.players))].map(n => `<option value="${esc(n)}">`).join('');
+  $('nrules').textContent = src ? `Scoring is copied from your latest match: ${summary(src.rules)}. You can change it under Rules and players.` : 'Standard scoring. You can change it under Rules and players.';
+  $('nerr').textContent = '';
+  $('dlg-new').showModal();
+  $('n0').select();
+}
+$('fnew').addEventListener('submit', e => {
+  e.preventDefault();
+  const names = [0, 1, 2, 3].map(i => clean($('n' + i).value)), err = checkNames(names);
+  $('nerr').textContent = err;
+  if (err) return;
+  const src = source();
+  $('dlg-new').close();
+  createGame(names, src ? src.rules : RULES);
+});
+$('ncancel').onclick = () => $('dlg-new').close();
+function createGame(players, rules) {
+  const id = newId('g'), data = {at: Date.now(), players, rules: JSON.parse(JSON.stringify(rules)), hands: {}};
+  S.cur = id;
+  ls.set('gz.game', id);
+  op({gid: id, kind: 'new', data}, ref => ref.set(data));
+  toast('New match started');
+  scrollTo({top: 0, behavior: reduce ? 'auto' : 'smooth'});
+}
+
+$('delg').onclick = () => {
+  const g = game();
+  if (!g) return;
+  $('dtext').textContent = `${label(g)}. Its games will be gone for everyone who uses this tracker.`;
+  $('dlg-del').showModal();
+};
+$('fdel').addEventListener('submit', e => {
+  e.preventDefault();
+  $('dlg-del').close();
+  const g = game();
+  if (!g || !canWrite(g)) return;
+  delete drafts[g.id];
+  saveDrafts();
+  op({gid: g.id, kind: 'del'}, ref => ref.delete());
+  toast('Match deleted');
+});
+$('dcancel').onclick = () => $('dlg-del').close();
+
+function readRules(R0) {
+  const n = (id, d) => { const v = $(id).value.trim(); if (v === '') return d; const x = Math.round(Number(v)); return Number.isFinite(x) ? x : d };
+  return {
+    hearts: RANKS.map((_, i) => n('hv' + i, R0.hearts[i])),
+    pig: n('rpig', R0.pig), sheep: n('rsheep', R0.sheep), tfAlone: n('rtf', R0.tfAlone),
+    allHearts: $('rall').checked, pigAll: $('rflip').checked ? 'plus' : 'sweep', expose: $('rexp').checked,
+    loseAt: $('rlose').value.trim() === '' ? null : n('rlose', R0.loseAt === null ? RULES.loseAt : R0.loseAt)
+  };
+}
+function setRules(g, R) {
+  if (JSON.stringify(R) === JSON.stringify(g.rules)) return render();
+  op({gid: g.id, kind: 'patch', data: {rules: R}}, ref => ref.update({rules: R}));
+}
+$('rulesbox').addEventListener('change', e => {
+  const g = game();
+  if (!canWrite(g) || !e.target.matches('input')) return;
+  if (/^pn\d$/.test(e.target.id)) {
+    const names = [0, 1, 2, 3].map(p => clean($('pn' + p).value)), err = checkNames(names);
+    $('perr').textContent = err;
+    if (err || same(names, g.players)) return;
+    op({gid: g.id, kind: 'patch', data: {players: names}}, ref => ref.update({players: names}));
+    return;
+  }
+  setRules(g, readRules(g.rules));
+});
+$('rulesbox').addEventListener('click', e => {
+  const b = e.target.closest('[data-pre]'), g = game();
+  if (!b || !canWrite(g)) return;
+  setRules(g, {...g.rules, hearts: PRESETS[b.dataset.pre].slice()});
+});
+/* CSV: a real file where the platform allows downloads, otherwise copied to the clipboard */
+const ymd = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` };
+async function copyCSV(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg || 'Copied as CSV. Paste it into a spreadsheet.') }
+  catch { $('csvtext').value = text; $('dlg-csv').showModal(); $('csvtext').select() }
+}
+async function exportCSV(games, filename) {
+  const text = GZ.csv(games);
+  if (STANDALONE) { saveBlob(text, filename); return toast('CSV downloaded') }
+  if (!dl) return copyCSV(text);
+  try { await dl.save({filename, data: '\uFEFF' + text}); toast('CSV downloaded') }
+  catch (e) {
+    const c = e && e.code;
+    if (c === 'declined') return;
+    if (c === 'rate_limited') return toast('A download is already waiting for your answer.');
+    if (c === 'host_unavailable') return copyCSV(text, 'This app can’t save files, so the CSV was copied instead.');
+    dl = null;
+    render();
+    copyCSV(text);
+  }
+}
+$('csv-game').onclick = () => { const g = game(); if (g) exportCSV([g], `gong-zhu-${ymd(g.at)}.csv`) };
+$('csv-all').onclick = () => { if (real()) exportCSV(list().reverse(), `gong-zhu-all-matches-${ymd(Date.now())}.csv`) };
+$('csv-sheet').onclick = () => $('csv-game').onclick();
+// Standalone in a browser without folder access: load a saved CSV by hand.
+$('openf').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const ms = GZ.fromCSV(await f.text());
+    S.games = new Map(ms.map(m => [m.id, m]));
+    S.unsaved = false;
+    S.err = '';
+    toast(`Opened ${ms.length} match${ms.length === 1 ? '' : 'es'}`);
+  } catch (err) { S.err = `Couldn’t open that file: ${(err && err.message) || err}` }
+  render();
+});
+$('csv-all-s').onclick = () => $('csv-all').onclick();
+$('glist').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]');
+  if (!b) return;
+  S.cur = b.dataset.g;
+  ls.set('gz.game', S.cur);
+  render();
+  scrollTo({top: 0, behavior: reduce ? 'auto' : 'smooth'});
+});
+$('cclose').onclick = () => $('dlg-csv').close();
+$('s-game').onclick = () => { statsAll = false; renderStats(game()) };
+$('s-all').onclick = () => { statsAll = true; renderStats(game()) };
+
+// Keys: in a summary, 1–4 choose the player. Round by round, a rank then a suit plays a card (Q S, 10 H,
+// T H), Backspace undoes, and before round 1 starts 1–4 choose who leads. Escape closes whatever is open.
+const RANK_KEYS = {a: 'A', k: 'K', q: 'Q', j: 'J', t: '10', 0: '10', 1: '10', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9'};
+const SUIT_KEYS = {s: 'S', h: 'H', c: 'C', d: 'D'};
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, dialog') || $('entry').hidden) return;
+  const g = game();
+  if (!canWrite(g)) return;
+  const d = draft(g), k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'Escape') { if (xpick || fixAt !== null || pendFirst || typed || pmsg) { resetUI(); renderEntry(g) } return }
+  if (d.mode !== 'play') { const i = '1234'.indexOf(k); if (i >= 0) { brush = i; touched() } return }
+  if (d.play.lead === null && !typed && '1234'.includes(k)) { e.preventDefault(); pmsg = ''; return setLead(g, d, +k - 1) }
+  if (k === 'Backspace') { e.preventDefault(); pmsg = ''; if (typed) { typed = ''; renderEntry(g) } else undo(g, d); return }
+  if (RANK_KEYS[k]) { e.preventDefault(); typed = RANK_KEYS[k]; return renderEntry(g) }
+  if (SUIT_KEYS[k] && typed) { e.preventDefault(); const c = typed + SUIT_KEYS[k]; typed = ''; pmsg = ''; tapCard(g, d, c) }
+});
+addEventListener('claude:export', e => {
+  const rows = [];
+  for (const g of list()) GZ.calc(g).rows.forEach(({h, i, sc, run}) => g.players.forEach((name, p) => rows.push({Match: label(g), Game: String(i + 1), Player: name, 'Cards taken': GZ.tookText(h, p, g.rules), Points: fmt(sc[p]), Total: fmt(run[p])})));
+  e.detail.setRows('#hist', rows);
+});
+
+function buildStatic() {
+  const card = (k, r, s, zh) => `<button type="button" class="card${s === '♥' || s === '♦' ? ' red' : ''}" data-k="${k}"><span class="ix">${r}<i>${s}&#xFE0E;</i></span>${zh ? `<span class="zh${zh.length > 1 ? ' long' : ''}">${zh}</span>` : `<span class="pip">${s}&#xFE0E;</span>`}<span class="val"></span><span class="x" aria-hidden="true">卖</span><span class="who"></span></button>`;
+  $('specials').innerHTML = SPECIALS.map(c => card(c.k, c.r, c.s, c.zh)).join('');
+  $('hearts').innerHTML = RANKS.map(r => card(r + 'H', r, '♥', '')).join('');
+  $('hv').innerHTML = RANKS.map((r, i) => `<label><span>${r}♥&#xFE0E;</span><input type="number" id="hv${i}"></label>`).join('');
+  // round by round: all 52, a row per suit, ace first like the hearts above
+  $('deck').innerHTML = GZ.SUITS.map(s => `<div class="drow" data-s="${s}">${RANKS.map(r => { const k = r + s; return `<button type="button" class="dk${isRed(k) ? ' red' : ''}" data-dk="${k}">${r}${ZH[k] ? `<small>${ZH[k]}</small>` : `<i>${SYM[s]}&#xFE0E;</i>`}</button>` }).join('')}</div>`).join('');
+  $('rlogbox').open = ls.get('gz.log', false) === true;
+}
+
+function start(d) {
+  d = d && typeof d === 'object' ? d : {};
+  const src = d.drafts && typeof d.drafts === 'object' ? d.drafts : ls.get('gz.drafts', {});
+  drafts = {};
+  for (const [k, v] of Object.entries(src && typeof src === 'object' ? src : {})) drafts[k] = cleanDraft(v);
+  brush = [0, 1, 2, 3].includes(d.brush) ? d.brush : 0;
+  if (typeof d.cur === 'string') S.cur = d.cur;
+  buildStatic();
+  showView();
+  connect();
+}
+window.claude?.hot?.snapshot(() => ({drafts, brush, cur: S.cur}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

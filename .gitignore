@@ -1,0 +1,3 @@
+# Game records stay private: the tracker writes them next to itself
+*.csv
+.claude/
