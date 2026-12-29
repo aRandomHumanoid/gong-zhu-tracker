@@ -38,3 +38,7 @@ Your game data never leaves your computer. The page only goes online to load its
 - For games entered round by round, every card in the order it was played.
 
 This repository doesn't include anyone's game records: `.gitignore` leaves out every `.csv` file.
+
+## License
+
+MIT: see [LICENSE](LICENSE).
